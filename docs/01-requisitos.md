@@ -37,7 +37,8 @@ Aplicação web **mobile-first** (responsiva, instalável como PWA) para gerenci
 | **Liderança** | Responsável por uma pastoral em **uma comunidade** da paróquia. |
 | **Servidor** | Pessoa que serve no altar (coroinha, leitor, ministro, membro da Pascom). |
 | **Responsável** | Pai, mãe ou tutor de um servidor menor de idade. |
-| **Habilidade / Função** | O que o servidor sabe fazer (ex.: Turiferário). Na escala, vira a função dele naquela missa. Uma pessoa pode acumular funções ("Cruciferário / Sino"). |
+| **Cargo** | Na pastoral dos Coroinhas e Cerimoniários: **Coroinha** ou **Cerimoniário**. O cerimoniário faz as funções próprias de cerimoniário e também qualquer função de coroinha. |
+| **Habilidade / Função** | O que o servidor sabe fazer (ex.: Turiferário), definido pela coordenação/liderança. Na escala, vira a função dele naquela missa. Uma pessoa pode acumular funções ("Cruciferário / Sino"). |
 | **Disponibilidade** | Dias e turnos da semana em que o servidor pode servir. |
 | **Celebração / Missa** | Data, horário, comunidade e título litúrgico de uma missa (ex.: "2º Domingo do Advento"). |
 | **Todos de Vestes** | Missa (geralmente paroquial) em que **todos** os servidores devem comparecer paramentados, mas só alguns recebem função. |
@@ -145,22 +146,29 @@ flowchart TD
 
 **Cadastro:**
 
+- **Foto de perfil** (opcional)
 - Nome completo
-- **Nome de exibição** — como aparece na escala (ex.: "Pedro Lopes", "Pedro Godoy", para diferenciar homônimos)
+- **Nome de exibição** ("Nome na escala") — **nome e sobrenome** (ex.: "Pedro Lopes", "Pedro Godoy"), sem duplicar outro servidor da paróquia (ver RF-68)
 - **Comunidade de origem** *(vem do convite)*
 - **Outras comunidades onde pode servir** (seleção múltipla entre as comunidades da paróquia)
 - Pastoral *(vem do convite)*
 - Data de nascimento
-- Habilidades (lista conforme a pastoral)
+- **Cargo** (pastoral dos Coroinhas e Cerimoniários): Coroinha ou Cerimoniário — escolhido pelo servidor; a coordenação pode corrigir depois
 - **Disponibilidade semanal**: para cada dia (domingo a sábado), turnos **Manhã**, **Meio-dia** e **Noite**
 - Telefone do servidor (opcional para menores)
 - Responsáveis: nome e telefone, um ou mais — **obrigatório para menores de 18 anos**; para adultos, contato de emergência opcional
+
+**Não** faz parte do cadastro do servidor: as **habilidades**. Elas são preenchidas depois pela coordenação, liderança ou Admin.
 
 | ID | Requisito |
 |---|---|
 | RF-60 | Cadastro e login também via Google. |
 | RF-61 | **Quem faz login:** o responsável ou o próprio servidor. Um responsável pode gerenciar **vários dependentes** (ex.: irmãos coroinhas). Servidor adulto tem a própria conta. |
-| RF-62 | Coordenador/liderança pode editar habilidades, comunidades e disponibilidade do servidor. O servidor (ou responsável) também pode atualizar a própria disponibilidade. |
+| RF-62 | **Habilidades** são definidas e editadas **só** por coordenadores, lideranças e Admins de Paróquia, depois que o servidor conclui o cadastro. O **cargo** é escolhido pelo servidor e pode ser corrigido por eles. Servidores recém-cadastrados sem habilidades aparecem numa lista "Aguardando habilidades" para quem gerencia. |
+| RF-62a | Comunidades onde pode servir e disponibilidade podem ser editadas pelo servidor/responsável e por coordenação/liderança. |
+| RF-67 | **Foto de perfil:** opcional, enviada no cadastro ou depois pelo servidor/responsável (trocar ou remover a qualquer momento). Sem foto, o sistema mostra as **iniciais** do nome (ex.: "LS"). A foto só é visível para usuários logados da mesma paróquia, e foto de menor exige o consentimento do responsável (LGPD). A imagem é reduzida e recortada em quadrado no envio. |
+| RF-68 | **Nome na escala sem ambiguidade:** o campo pede **nome e sobrenome** (pelo menos duas palavras) e sugere um a partir do nome completo (ex.: "Lucas Silva"). Ao digitar, o sistema verifica se já existe servidor da mesma pastoral na paróquia com o mesmo nome na escala (ignorando acentos e maiúsculas). Se existir, mostra um alerta e não deixa continuar até o nome ficar diferente. Coordenação e liderança também podem editar o nome na escala. |
+| RF-66 | **Funções de cerimoniário** (Cerimoniário Principal, Aux. Ambão, Aux. Credência, Aux. Coroinhas) só podem ser atribuídas a quem tem cargo **Cerimoniário**. O cerimoniário pode receber também qualquer função de coroinha. |
 | RF-63 | Servidor pode ser desativado (afastado) sem perder o histórico de escalas. |
 | RF-64 | Cada pastoral tem uma lista padrão de habilidades, e o coordenador pode **adicionar habilidades extras** para a sua paróquia. |
 | RF-65 | Ao registrar dados de menor, o sistema registra o **consentimento do responsável** (LGPD). |
@@ -169,7 +177,8 @@ flowchart TD
 
 | Pastoral | Habilidades |
 |---|---|
-| Coroinhas e Cerimoniários | Cerimoniário Principal, Aux. Ambão, Aux. Credência, Aux. Coroinhas, Librífero, Cruciferário, Ceroferário, Credência, Sino, Turiferário, Naviculário |
+| Coroinhas e Cerimoniários — funções de coroinha | Librífero, Cruciferário, Ceroferário, Credência, Sino, Turiferário, Naviculário |
+| Coroinhas e Cerimoniários — funções de cerimoniário | Cerimoniário Principal, Aux. Ambão, Aux. Credência, Aux. Coroinhas |
 | Leitores | Comentarista, 1ª Leitura, Salmista, 2ª Leitura, Preces |
 | Ministros | Distribuição da Comunhão, Exposição do Santíssimo, Comunhão aos Enfermos |
 | Pascom | Fotografia, Transmissão/Filmagem, Redes Sociais, Projeção/Som |
@@ -200,12 +209,13 @@ flowchart TD
 | RF-86b | **Painel de andamento do mês:** coordenadores, Admins e lideranças veem, para cada comunidade, o estado da escala, quantas missas já estão preenchidas e quais faltam — para saber **qual comunidade está travando** a escala paroquial (ex.: a Matriz atrasou). |
 | RF-86c | Coordenadores, Admins e lideranças podem **abrir e ver as escalas (rascunho) de todas as comunidades** antes da publicação. Só editam as que têm permissão. |
 | RF-86d | O painel também mostra **conflitos entre comunidades** antes de publicar: servidor escalado em duas comunidades no mesmo horário ou acima do equilíbrio esperado. |
-| RF-86e | Coordenadores e Admins podem **cobrar** a comunidade atrasada (e-mail de lembrete para as lideranças dela). |
+| RF-86e | Coordenadores e Admins podem **solicitar** à comunidade atrasada que conclua a escala (botão "Solicitar": e-mail de lembrete para as lideranças dela). |
 | RF-87 | **Visualização no sistema** no formato da escala usada hoje: o mês da paróquia inteira, juntando todas as comunidades, agrupado por missa (data, hora, dia da semana, título, comunidade, destaque "TODOS DE VESTES"), com servidor "Nome (SIGLA)" e função(ões). Filtros: mês, comunidade, pastoral, servidor. |
 | RF-88 | Servidor (ou responsável) vê as próprias escalas na tela inicial ("Minhas próximas missas"), a **escala completa do mês** e as **escalas de meses anteriores**. |
 | RF-89 | Exportar a escala do mês como **PDF** (cabeçalho com logos, paróquia, pastoral e mês) e como **imagem** para o WhatsApp. |
-| RF-90 | **Resumo do servidor:** quantas vezes serviu no total e **em cada função**, por período (mês, trimestre, ano), considerando só as funções que ele sabe fazer. Visível para o servidor/responsável e para quem monta a escala. |
-| RF-91 | **Equilíbrio na montagem:** ao escolher quem vai numa função, a lista mostra quantas vezes cada candidato já fez **aquela função** no período e ordena quem fez menos primeiro — evitando que o mesmo servidor seja sempre Cerimoniário Principal. |
+| RF-90 | **Resumo do servidor:** quantas vezes serviu no total e **em cada função**, por período (padrão: **últimos 12 meses**; também mês e trimestre), considerando só as funções que ele sabe fazer. Visível para o servidor/responsável e para quem monta a escala. |
+| RF-91 | **Equilíbrio na montagem:** ao escolher quem vai numa função, a lista mostra, para cada candidato, quantas vezes já fez **aquela função nos últimos 12 meses** e em **quantas missas já está escalado no mês** sendo montado (qualquer função, todas as comunidades). A tela traz uma nota explicando cada coluna. Ordena primeiro quem fez menos a função e está menos escalado — evitando que o mesmo servidor seja sempre Cerimoniário Principal ou fique com muitas missas enquanto outros têm uma só. |
+| RF-91a | **Ordem por comunidade:** a lista de candidatos vem em dois grupos — primeiro os servidores cuja **comunidade de origem é a da missa** (ex.: missa na Matriz → servidores NSF), depois os de **outras comunidades** que aceitam servir ali. Dentro de cada grupo vale a ordem de equilíbrio do RF-91. |
 | RF-92 | Painel de equilíbrio para coordenadores/lideranças: tabela servidor × função com as contagens do período, destacando quem está servindo muito ou pouco. |
 | RF-93 | Quantidade de servidores por função varia por tipo de missa (semana: 3–5; solenidade: 7–13). Modelo de escala por tipo de missa fica para a fase 2. |
 | RF-94 | **Confirmar presença em missa Todos de Vestes:** o servidor/responsável confirma se vai (todos devem ir paramentados, mesmo sem função). Quem monta vê a lista de confirmados. |
@@ -223,7 +233,7 @@ flowchart TD
 | RF-104 | Notificações push (PWA) e lembrete na véspera ficam para a fase 2. |
 | RF-105 | **Lembrete mensal para preparar a escala:** todo **dia 20** (ex.: 20/11), coordenadores e Admins de Paróquia recebem um e-mail lembrando de preparar a escala do **mês seguinte** (dezembro), com link para o painel de andamento. As lideranças também recebem, já que cada comunidade monta a sua. |
 | RF-106 | O dia do lembrete é **configurável por paróquia** (padrão: 20). |
-| RF-107 | **Lembretes de cobrança:** a partir do lembrete, quem ainda não marcou a escala da comunidade como pronta recebe novos avisos (sugestão: dias 25 e 28). Coordenadores e Admins recebem um resumo de quais comunidades estão atrasadas. |
+| RF-107 | **Novos lembretes:** a partir do lembrete, quem ainda não marcou a escala da comunidade como pronta recebe novos avisos (sugestão: dias 25 e 28). Coordenadores e Admins recebem um resumo de quais comunidades estão atrasadas. |
 | RF-108 | O lembrete também aparece como aviso no topo do painel ("Escala de dezembro: 2 de 7 comunidades prontas"). |
 
 ### 4.11 Visibilidade por papel
@@ -246,6 +256,7 @@ flowchart TD
 | Autorizar coordenador a cadastrar paróquia nova | ✅ | — | — | — | — |
 | Ver resumo/estatísticas por função | — | ✅ | ✅ | ✅ | ✅ próprio / dependentes |
 | Editar disponibilidade | — | — | ✅ | ✅ | ✅ própria / dependentes |
+| Definir habilidades e corrigir cargo do servidor | — | ✅ | ✅ | ✅ comunidade | — |
 | Confirmar presença / avisar ausência / pedir troca | — | — | — | — | ✅ própria / dependentes |
 | Aprovar troca | — | ✅ | ✅ | ✅ comunidade | — |
 
@@ -267,6 +278,7 @@ flowchart TD
 | RN-09 | Na escala, o servidor deve pertencer à pastoral da escala e à paróquia (de qualquer comunidade dela). |
 | RN-10 | Um servidor aparece no máximo uma vez por escala; funções acumuladas ficam na mesma linha. |
 | RN-11 | A sigla da comunidade é única dentro da paróquia. |
+| RN-11a | O nome na escala do servidor tem nome e sobrenome e é único por pastoral dentro da paróquia. |
 | RN-12 | Nada é excluído de verdade quando tem histórico (servidor, comunidade, missa com escala): usa-se desativação. |
 | RN-13 | Toda ação de vincular/desvincular/remover/aprovar fica registrada (quem, quando). |
 
@@ -298,6 +310,7 @@ flowchart TD
 | Estado/cidade | API de localidades do IBGE |
 | Dioceses | Lista importada uma vez para o banco (seed) + digitação manual revisada pelo Master |
 | PDF/imagem da escala | Gerado no servidor a partir da mesma visão do mês |
+| Fotos de perfil | Supabase Storage, bucket privado com acesso só para membros da paróquia |
 | Lembretes agendados | Tarefa diária (Vercel Cron ou `pg_cron` do Supabase) que verifica o dia de lembrete de cada paróquia e envia os e-mails |
 
 ---
@@ -386,9 +399,11 @@ erDiagram
         uuid id
         string nome_completo
         string nome_exibicao
+        string foto_url
         date nascimento
         string telefone
         enum pastoral
+        enum cargo
         bool ativo
     }
     DISPONIBILIDADE {
@@ -407,6 +422,7 @@ erDiagram
         enum pastoral
         string nome
         int ordem
+        bool so_cerimoniario
         uuid paroquia_id
     }
     RECORRENCIA {

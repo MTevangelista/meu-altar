@@ -237,11 +237,17 @@ A escala de dezembro junta todas as comunidades num único documento.
 - **Decisão:** ✅ **Cada comunidade monta a sua** (liderança); coordenadores podem editar qualquer uma. A visualização e o PDF juntam a paróquia toda.
 
 ### Q31
-**Lembrete do dia 20: quem recebe e quando cobrar de novo?**
+**Lembrete do dia 20: quem recebe e quando lembrar de novo?**
 Você pediu o lembrete para coordenadores e Admins. Como quem monta a escala de cada comunidade é a liderança, ela também precisa ser lembrada.
 
 - **Recomendação:** coordenadores, Admins **e lideranças** recebem no dia 20 (dia configurável por paróquia). Comunidades que não marcaram a escala como pronta recebem novo aviso nos dias 25 e 28; coordenadores e Admins recebem o resumo dos atrasos.
-- **Decisão:** ✅ Lideranças incluídas no lembrete do dia 20 e nas cobranças dos dias 25 e 28.
+- **Decisão:** ✅ Lideranças incluídas no lembrete do dia 20 e nos novos lembretes dos dias 25 e 28.
+
+### Q32
+**Cargo e habilidades do servidor: quem define?**
+
+- **Decisão:** ✅ O servidor informa o **cargo** (Coroinha ou Cerimoniário) no cadastro; a coordenação pode corrigir depois se ele escolher errado. As **habilidades** não são informadas pelo servidor: coordenação, liderança ou Admin preenchem depois do cadastro. Funções de cerimoniário (Cerimoniário Principal, Aux. Ambão, Aux. Credência, Aux. Coroinhas) só vão para cerimoniários; cerimoniários também fazem qualquer função de coroinha.
+- **Também ajustado:** a Matriz é a Comunidade Nossa Senhora de Fátima, sigla **NSF**; o botão "Cobrar" do painel virou **"Solicitar"**; na montagem, cada candidato mostra quantas vezes fez a função nos **últimos 12 meses** e em quantas missas já está escalado no mês, com uma nota explicando as duas colunas.
 
 ---
 
