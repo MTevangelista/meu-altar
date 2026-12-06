@@ -1,0 +1,308 @@
+// Testes das regras de acesso (RLS) e regras de negócio do banco.
+// Rodar com: npm run db:test
+import { before, describe, test } from 'node:test';
+import assert from 'node:assert/strict';
+import { asUser, createDatabase, createUser } from './pglite.mjs';
+
+let db;
+const users = {};
+const ids = {};
+
+async function scalar(sql, params = []) {
+  const { rows } = await db.query(sql, params);
+  return rows[0] ? Object.values(rows[0])[0] : undefined;
+}
+
+async function rows(sql, params = []) {
+  return (await db.query(sql, params)).rows;
+}
+
+const insertAltarServer = `
+  insert into public.altar_server (parish_id, home_community_id, ministry, full_name, display_name, birth_date, role, user_id)
+  values ($1, $2, $3, $4, $5, $6, $7, $8) returning id`;
+
+before(async () => {
+  db = await createDatabase();
+
+  // Instalação: o primeiro usuário vira Master.
+  users.master = await createUser(db, 'master@exemplo.com', 'Master');
+  await db.query(`select public.set_master('master@exemplo.com')`);
+
+  for (const [key, email, name] of [
+    ['ana', 'ana@exemplo.com', 'Ana Souza'],
+    ['paulo', 'paulo@exemplo.com', 'Paulo Mendes'],
+    ['priest', 'padre@exemplo.com', 'Pe. João'],
+    ['rita', 'rita@exemplo.com', 'Rita Leitora'],
+    ['maria', 'maria@exemplo.com', 'Maria Silva'],
+    ['davi', 'davi@exemplo.com', 'Davi Rocha'],
+    ['outsider', 'fora@exemplo.com', 'Sem Vínculo'],
+  ]) {
+    users[key] = await createUser(db, email, name);
+  }
+
+  ids.parish = await scalar(
+    `insert into public.parish (name, state, city, created_by) values ('Paróquia N. Sra. de Fátima', 'SP', 'Campinas', $1) returning id`,
+    [users.ana],
+  );
+  ids.nsf = await scalar(
+    `insert into public.community (parish_id, name, abbreviation, is_main_church) values ($1, 'N. Sra. de Fátima', 'NSF', true) returning id`,
+    [ids.parish],
+  );
+  ids.sjo = await scalar(
+    `insert into public.community (parish_id, name, abbreviation) values ($1, 'São José Operário', 'SJO') returning id`,
+    [ids.parish],
+  );
+
+  await db.query(
+    `insert into public.membership (user_id, role, ministry, parish_id, community_id, is_lead) values
+       ($1, 'COORDINATOR', 'ALTAR_SERVERS', $5, null, true),
+       ($2, 'COMMUNITY_LEADER', 'ALTAR_SERVERS', $5, $6, false),
+       ($3, 'PARISH_ADMIN', null, $5, null, false),
+       ($4, 'COORDINATOR', 'LECTORS', $5, null, true)`,
+    [users.ana, users.paulo, users.priest, users.rita, ids.parish, ids.sjo],
+  );
+
+  ids.lucas = await scalar(insertAltarServer, [
+    ids.parish, ids.nsf, 'ALTAR_SERVERS', 'Lucas Silva Pereira', 'Lucas Silva', '2014-03-10', 'SERVER', null,
+  ]);
+  await db.query(
+    `insert into public.guardian (altar_server_id, name, phone, relationship, user_id, consent_at)
+     values ($1, 'Maria Silva', '19 99999-0000', 'mãe', $2, now())`,
+    [ids.lucas, users.maria],
+  );
+  ids.davi = await scalar(insertAltarServer, [
+    ids.parish, ids.sjo, 'ALTAR_SERVERS', 'Davi Rocha', 'Davi Rocha', '2000-01-01', 'MASTER_OF_CEREMONIES', users.davi,
+  ]);
+
+  ids.mainChurchMass = await scalar(
+    `insert into public.mass (community_id, starts_at, title) values ($1, '2027-01-10 10:00-03', '2º Domingo') returning id`,
+    [ids.nsf],
+  );
+  ids.mainChurchRoster = await scalar(
+    `insert into public.roster (mass_id, ministry) values ($1, 'ALTAR_SERVERS') returning id`,
+    [ids.mainChurchMass],
+  );
+  await db.query(`insert into public.roster_entry (roster_id, altar_server_id) values ($1, $2)`, [ids.mainChurchRoster, ids.lucas]);
+
+  ids.thurifer = await scalar(`select id from public.skill where name = 'Turiferário'`);
+  ids.mainMasterOfCeremonies = await scalar(`select id from public.skill where name = 'Cerimoniário Principal'`);
+});
+
+describe('sign-up and Master', () => {
+  test('creates the profile automatically with name and email', async () => {
+    const profile = (await rows(`select name, email, is_master from public.profile where id = $1`, [users.ana]))[0];
+    assert.deepEqual(profile, { name: 'Ana Souza', email: 'ana@exemplo.com', is_master: false });
+  });
+
+  test('hook rejects sign-up without invitation once a Master exists', async () => {
+    const result = await scalar(`select public.before_user_created_hook('{"user":{"email":"novo@exemplo.com"}}')`);
+    assert.equal(result.error.http_code, 403);
+  });
+
+  test('hook accepts sign-up with a valid pending invitation', async () => {
+    await db.query(
+      `insert into public.invitation (email, role, ministry, parish_id, community_id, invited_by, token_hash)
+       values ('convidado@exemplo.com', 'ALTAR_SERVER', 'ALTAR_SERVERS', $1, $2, $3, 'hash-1')`,
+      [ids.parish, ids.sjo, users.paulo],
+    );
+    const result = await scalar(`select public.before_user_created_hook('{"user":{"email":"Convidado@Exemplo.com"}}')`);
+    assert.deepEqual(result, {});
+  });
+
+  test('hook rejects an expired invitation', async () => {
+    await db.query(
+      `insert into public.invitation (email, role, ministry, parish_id, community_id, invited_by, token_hash, expires_at)
+       values ('atrasado@exemplo.com', 'ALTAR_SERVER', 'ALTAR_SERVERS', $1, $2, $3, 'hash-2', now() - interval '1 day')`,
+      [ids.parish, ids.sjo, users.paulo],
+    );
+    const result = await scalar(`select public.before_user_created_hook('{"user":{"email":"atrasado@exemplo.com"}}')`);
+    assert.equal(result.error.http_code, 403);
+  });
+
+  test('a regular user cannot become Master', async () => {
+    await assert.rejects(
+      asUser(db, users.outsider, () => db.query(`update public.profile set is_master = true where id = $1`, [users.outsider])),
+      /permission denied/,
+    );
+    await assert.rejects(
+      asUser(db, users.outsider, () => db.query(`select public.set_master('fora@exemplo.com')`)),
+      /permission denied/,
+    );
+  });
+
+  test('a user edits their own name but not someone else’s', async () => {
+    await asUser(db, users.outsider, async () => {
+      await db.query(`update public.profile set name = 'Novo Nome' where id = $1`, [users.outsider]);
+      const result = await db.query(`update public.profile set name = 'Invadido' where id = $1`, [users.ana]);
+      assert.equal(result.affectedRows, 0);
+    });
+    assert.equal(await scalar(`select name from public.profile where id = $1`, [users.ana]), 'Ana Souza');
+  });
+});
+
+describe('parish', () => {
+  test('code is generated as PAR-XXXXXX and cannot change', async () => {
+    const code = await scalar(`select code from public.parish where id = $1`, [ids.parish]);
+    assert.match(code, /^PAR-[2-9A-HJKMNP-Z]{6}$/);
+    await assert.rejects(
+      db.query(`update public.parish set code = 'PAR-AAAAAA' where id = $1`, [ids.parish]),
+      /não pode ser alterado/,
+    );
+  });
+
+  test('any signed-in user finds the parish by code; anonymous visitors cannot', async () => {
+    const code = await scalar(`select code from public.parish where id = $1`, [ids.parish]);
+    const found = await asUser(db, users.outsider, () => rows(`select name from public.parish where code = $1`, [code]));
+    assert.equal(found.length, 1);
+    await db.exec(`set role anon`);
+    await assert.rejects(db.query(`select * from public.parish`), /permission denied/);
+    await db.exec(`reset role`);
+  });
+
+  test('duplicate community abbreviation in the parish is rejected', async () => {
+    await assert.rejects(
+      db.query(`insert into public.community (parish_id, name, abbreviation) values ($1, 'Outra', 'SJO')`, [ids.parish]),
+      /duplicate key/,
+    );
+  });
+
+  test('community leader cannot edit the parish; coordinator can', async () => {
+    const asLeader = await asUser(db, users.paulo, () =>
+      db.query(`update public.parish set neighborhood = 'Centro' where id = $1`, [ids.parish]),
+    );
+    assert.equal(asLeader.affectedRows, 0);
+    const asCoordinator = await asUser(db, users.ana, () =>
+      db.query(`update public.parish set neighborhood = 'Centro' where id = $1`, [ids.parish]),
+    );
+    assert.equal(asCoordinator.affectedRows, 1);
+  });
+});
+
+describe('altar servers', () => {
+  test('guardian sees the child’s data; outsiders see nothing', async () => {
+    const asGuardian = await asUser(db, users.maria, () => rows(`select birth_date from public.altar_server where id = $1`, [ids.lucas]));
+    assert.equal(asGuardian.length, 1);
+    const asOutsider = await asUser(db, users.outsider, () => rows(`select id from public.altar_server_public`));
+    assert.equal(asOutsider.length, 0);
+  });
+
+  test('another altar server sees only the colleague’s display name, not the birth date', async () => {
+    const full = await asUser(db, users.davi, () => rows(`select id from public.altar_server where id = $1`, [ids.lucas]));
+    assert.equal(full.length, 0);
+    const publicView = await asUser(db, users.davi, () =>
+      rows(`select display_name, community_abbreviation from public.altar_server_public where id = $1`, [ids.lucas]),
+    );
+    assert.deepEqual(publicView, [{ display_name: 'Lucas Silva', community_abbreviation: 'NSF' }]);
+  });
+
+  test('coordinator of another ministry cannot see full altar server data', async () => {
+    const result = await asUser(db, users.rita, () => rows(`select id from public.altar_server where id = $1`, [ids.lucas]));
+    assert.equal(result.length, 0);
+  });
+
+  test('community leader registers altar servers only in their own community', async () => {
+    await asUser(db, users.paulo, async () => {
+      await db.query(insertAltarServer, [
+        ids.parish, ids.sjo, 'ALTAR_SERVERS', 'Pedro Nunes', 'Pedro Nunes', '2013-05-05', 'SERVER', null,
+      ]);
+      await assert.rejects(
+        db.query(insertAltarServer, [
+          ids.parish, ids.nsf, 'ALTAR_SERVERS', 'Ana Costa', 'Ana Costa', '2013-05-05', 'SERVER', null,
+        ]),
+        /row-level security/,
+      );
+    });
+  });
+
+  test('display name needs first and last name and is unique (ignoring accents and case)', async () => {
+    const insert = (displayName) =>
+      db.query(insertAltarServer, [
+        ids.parish, ids.nsf, 'ALTAR_SERVERS', 'Nome Completo', displayName, '2012-01-01', 'SERVER', null,
+      ]);
+    await assert.rejects(insert('Lucas'), /check constraint/);
+    await assert.rejects(insert('  lúcas   SILVA '), /altar_server_display_name_idx/);
+  });
+
+  test('guardian edits role and phone but cannot change the home community', async () => {
+    await asUser(db, users.maria, async () => {
+      const result = await db.query(`update public.altar_server set phone = '19 98888-0000', role = 'SERVER' where id = $1`, [ids.lucas]);
+      assert.equal(result.affectedRows, 1);
+      await assert.rejects(
+        db.query(`update public.altar_server set home_community_id = $1 where id = $2`, [ids.sjo, ids.lucas]),
+        /Só a coordenação/,
+      );
+    });
+  });
+
+  test('skills: guardian cannot assign; coordinator can', async () => {
+    await assert.rejects(
+      asUser(db, users.maria, () =>
+        db.query(`insert into public.altar_server_skill (altar_server_id, skill_id) values ($1, $2)`, [ids.lucas, ids.thurifer]),
+      ),
+      /row-level security/,
+    );
+    await asUser(db, users.ana, () =>
+      db.query(`insert into public.altar_server_skill (altar_server_id, skill_id) values ($1, $2)`, [ids.lucas, ids.thurifer]),
+    );
+  });
+
+  test('master-of-ceremonies skills only for the Master of Ceremonies role', async () => {
+    await assert.rejects(
+      asUser(db, users.ana, () =>
+        db.query(`insert into public.altar_server_skill (altar_server_id, skill_id) values ($1, $2)`, [
+          ids.lucas,
+          ids.mainMasterOfCeremonies,
+        ]),
+      ),
+      /só para cerimoniários/,
+    );
+    await asUser(db, users.paulo, () =>
+      db.query(`insert into public.altar_server_skill (altar_server_id, skill_id) values ($1, $2)`, [
+        ids.davi,
+        ids.mainMasterOfCeremonies,
+      ]),
+    );
+  });
+});
+
+describe('rosters', () => {
+  test('altar server cannot see the roster before publication; ministry team sees the draft', async () => {
+    const asGuardian = await asUser(db, users.maria, () => rows(`select id from public.roster_entry`));
+    assert.equal(asGuardian.length, 0);
+    const asLeader = await asUser(db, users.paulo, () => rows(`select id from public.roster_entry`));
+    assert.equal(asLeader.length, 1);
+  });
+
+  test('once published, the altar server sees the month roster', async () => {
+    await db.query(
+      `insert into public.parish_month_roster (parish_id, ministry, month, status, published_at) values ($1, 'ALTAR_SERVERS', '2027-01-01', 'PUBLISHED', now())`,
+      [ids.parish],
+    );
+    const asGuardian = await asUser(db, users.maria, () => rows(`select id from public.roster_entry`));
+    assert.equal(asGuardian.length, 1);
+  });
+
+  test('leader of another community cannot edit the main church roster', async () => {
+    const result = await asUser(db, users.paulo, () =>
+      db.query(`update public.roster set assigned_group = 'Seminaristas' where id = $1`, [ids.mainChurchRoster]),
+    );
+    assert.equal(result.affectedRows, 0);
+  });
+
+  test('altar server from another ministry cannot join the altar servers roster', async () => {
+    const lector = await scalar(insertAltarServer, [
+      ids.parish, ids.nsf, 'LECTORS', 'Clara Dias', 'Clara Dias', '1990-01-01', null, null,
+    ]);
+    await assert.rejects(
+      db.query(`insert into public.roster_entry (roster_id, altar_server_id) values ($1, $2)`, [ids.mainChurchRoster, lector]),
+      /mesma pastoral e paróquia/,
+    );
+  });
+
+  test('the same altar server cannot appear twice in a roster', async () => {
+    await assert.rejects(
+      db.query(`insert into public.roster_entry (roster_id, altar_server_id) values ($1, $2)`, [ids.mainChurchRoster, ids.lucas]),
+      /roster_entry_altar_server_idx/,
+    );
+  });
+});

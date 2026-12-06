@@ -1,0 +1,26 @@
+@import "tailwindcss";
+
+/* Paleta dos wireframes (canvas "Meu Altar — telas"). */
+@theme {
+  --color-background: #f7f4ef;
+  --color-ink: #1e1a16;
+  --color-muted: #6b6259;
+  --color-accent: #8a3b12;
+  --color-accent-dark: #6a2c0d;
+  --color-accent-soft: #f3e6dc;
+  --color-line: #e6ded4;
+  --color-line-soft: #efe8df;
+  --color-field: #d8cec3;
+  --color-success: #2e6b3e;
+  --color-success-soft: #e4f0e6;
+  --color-warning: #7a4f00;
+  --color-warning-soft: #fff4d6;
+  --color-danger: #a12a1a;
+  --color-danger-soft: #fbe4df;
+  --font-sans: var(--font-inter), system-ui, sans-serif;
+}
+
+body {
+  background: var(--color-background);
+  color: var(--color-ink);
+}
