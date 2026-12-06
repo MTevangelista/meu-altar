@@ -1,0 +1,513 @@
+# Meu Altar — Documento de Requisitos
+
+> Versão 0.3 · 05/12/2026
+> As decisões (e as poucas premissas ainda a confirmar, marcadas com ⏳) estão em [02-duvidas-e-sugestoes.md](02-duvidas-e-sugestoes.md).
+> Referência real usada: escala dos Servidores do Altar da Paróquia Nossa Senhora de Fátima, dezembro/2026 (ver seção 9).
+
+## 1. Visão geral
+
+Aplicação web **mobile-first** (responsiva, instalável como PWA) para gerenciar os **Servidores do Altar** de uma paróquia — Coroinhas e Cerimoniários, Leitores, Ministros e Pascom — e montar as **escalas** de cada missa.
+
+### Objetivos
+
+- Centralizar o cadastro de servidores, comunidades e missas de uma paróquia.
+- Permitir que coordenadores e lideranças montem escalas por missa, com nome do servidor e função(ões).
+- Mostrar a escala **dentro do sistema** (visão do mês, como a escala em PDF usada hoje) e também exportá-la para compartilhar.
+- Dar aos padres/seminaristas (Admin de Paróquia) visão de todas as escalas da paróquia.
+- Evitar paróquias duplicadas e dar a cada paróquia um código compartilhável.
+
+### Fora do escopo (por enquanto)
+
+- Aplicativo nativo (iOS/Android) — a versão web responsiva/PWA cobre o uso no celular.
+- Gestão financeira, dízimo, catequese ou outras pastorais.
+
+---
+
+## 2. Glossário
+
+| Termo | Significado |
+|---|---|
+| **Pastoral** (ou "Tipo") | Grupo de serviço: `Coroinhas e Cerimoniários`, `Leitores`, `Ministros`, `Pascom`. |
+| **Paróquia** | Unidade principal. Tem um código único compartilhável e várias comunidades. |
+| **Comunidade** | Igreja/capela da paróquia (inclui a Matriz). As missas acontecem nela. Tem uma **sigla** (ex.: `SJO`, `NSF`). |
+| **Comunidade de origem** | Comunidade onde o servidor participa. A sigla dela aparece ao lado do nome na escala: "Laura (SJO)". |
+| **Master** | Conta que administra o sistema inteiro. |
+| **Admin de Paróquia** | Padre ou seminarista. Vê todas as escalas da paróquia e gerencia missas. |
+| **Coordenador** | Responsável por uma pastoral em uma paróquia. "Principal" é só um título (quem cadastrou ou foi indicado); todos os coordenadores têm as mesmas permissões. |
+| **Liderança** | Responsável por uma pastoral em **uma comunidade** da paróquia. |
+| **Servidor** | Pessoa que serve no altar (coroinha, leitor, ministro, membro da Pascom). |
+| **Responsável** | Pai, mãe ou tutor de um servidor menor de idade. |
+| **Habilidade / Função** | O que o servidor sabe fazer (ex.: Turiferário). Na escala, vira a função dele naquela missa. Uma pessoa pode acumular funções ("Cruciferário / Sino"). |
+| **Disponibilidade** | Dias e turnos da semana em que o servidor pode servir. |
+| **Celebração / Missa** | Data, horário, comunidade e título litúrgico de uma missa (ex.: "2º Domingo do Advento"). |
+| **Todos de Vestes** | Missa (geralmente paroquial) em que **todos** os servidores devem comparecer paramentados, mas só alguns recebem função. |
+| **Escala** | Lista de servidores e funções de **uma pastoral** em **uma missa**. |
+| **Convite** | Link enviado por e-mail para alguém concluir o cadastro. |
+| **Vínculo** | Ligação de uma pessoa com uma paróquia/comunidade, com um papel e uma pastoral. |
+
+---
+
+## 3. Atores e hierarquia
+
+```mermaid
+flowchart TD
+    M[Master] -->|cria| C[Coordenador<br/>por pastoral]
+    M -->|cria e vincula à paróquia| AD[Admin de Paróquia<br/>padres e seminaristas]
+    C -->|cadastra ou pede entrada| P[(Paróquia)]
+    C -->|convida| C2[Outros coordenadores]
+    C -->|convida| L[Liderança de Comunidade]
+    C -->|convida| S[Servidor / Responsável]
+    L -->|convida| S
+    AD -.->|vê todas as escalas| P
+```
+
+**Decidido (Q1):** uma **pessoa** tem **uma conta** (um e-mail) e pode ter **vários vínculos**. Ex.: coordenador dos Coroinhas que também é liderança de uma comunidade, ou alguém que é Leitor e Ministro.
+
+---
+
+## 4. Requisitos funcionais
+
+### 4.1 Autenticação e convites
+
+| ID | Requisito |
+|---|---|
+| RF-01 | Login com e-mail e senha. |
+| RF-02 | Login e cadastro com conta Google (para coordenadores, lideranças, servidores e responsáveis). |
+| RF-03 | Recuperação de senha por e-mail. |
+| RF-04 | Todo cadastro (exceto o Master) começa por um **convite** enviado por e-mail com link de uso único. |
+| RF-05 | O convite guarda quem convidou, o papel, a pastoral, a paróquia e a comunidade. Esses campos chegam **preenchidos e travados** no formulário. |
+| RF-06 | O convite expira (sugestão: 7 dias) e pode ser **reenviado** ou **cancelado** por quem convidou. |
+| RF-07 | O e-mail do formulário vem do convite. Se o convidado usar Google, o e-mail da conta Google deve ser o mesmo do convite. |
+| RF-08 | Se o e-mail convidado já tem conta, o convite apenas adiciona um novo vínculo (não cria conta nova). |
+
+### 4.2 Conta Master
+
+| ID | Requisito |
+|---|---|
+| RF-10 | A conta Master é criada na instalação do sistema (não há cadastro público). |
+| RF-11 | O Master convida **Coordenadores** informando e-mail e pastoral. |
+| RF-12 | **Só o Master** cria Admins de Paróquia e os vincula a uma ou mais paróquias. Também é ele quem remove o vínculo (ex.: transferência do padre). |
+| RF-13 | O Master pode listar, desativar e reativar qualquer conta. |
+| RF-14 | O Master pode corrigir dados de paróquias (ex.: mesclar duplicadas, indicar coordenador para pastoral sem coordenação). |
+
+### 4.3 Coordenador
+
+**Cadastro (via convite):** nome completo, senha (ou Google), pastoral *(vem do convite)*, data de nascimento, telefone, e-mail *(vem do convite)*.
+
+| ID | Requisito |
+|---|---|
+| RF-20 | Um coordenador recém-convidado pelo Master pode **cadastrar uma paróquia** (ver 4.5) ou **pedir entrada** numa paróquia existente. |
+| RF-21 | Antes de cadastrar, o sistema procura paróquias parecidas (nome + cidade) e mostra para evitar duplicação. |
+| RF-22 | **Pedido de entrada:** o coordenador informa o código da paróquia e pede para entrar como coordenador da sua pastoral. Qualquer coordenador já vinculado à paróquia (de qualquer pastoral) aprova ou recusa. |
+| RF-23 | Coordenadores convidam e removem **outros coordenadores** da mesma pastoral e paróquia. |
+| RF-24 | Coordenadores convidam e removem **lideranças** para as comunidades da paróquia. |
+| RF-25 | Um coordenador pode ser também liderança de uma comunidade. |
+| RF-26 | Um coordenador pode **sair da paróquia**. Ele fica "sem paróquia" e pode pedir entrada em outra ou ser convidado. Para **cadastrar uma paróquia nova**, precisa de **autorização do Master**: ele envia um pedido de nova paróquia e só cadastra depois de aprovado. |
+| RF-27 | Coordenadores editam dados da paróquia e adicionam/editam/desativam comunidades. |
+| RF-28 | Todos os coordenadores de uma pastoral têm as **mesmas permissões**. O título "Principal" é só informativo. |
+
+### 4.4 Admin de Paróquia
+
+| ID | Requisito |
+|---|---|
+| RF-30 | Vê as escalas de **todas as pastorais** das suas paróquias. |
+| RF-31 | Cria, edita e exclui missas (CRUD de celebrações). |
+| RF-32 | Cria e edita escalas de qualquer pastoral. |
+
+### 4.5 Paróquia e comunidades
+
+**Cadastro:** nome, estado, cidade, bairro, diocese, forania (opcional), logo (opcional), lista de comunidades.
+
+| ID | Requisito |
+|---|---|
+| RF-40 | Só coordenadores cadastram paróquias. |
+| RF-41 | Ao criar, o sistema gera um **código único, curto e legível** (ex.: `PAR-7K3QX9`), imutável, para buscar e compartilhar a paróquia (link e QR Code). |
+| RF-42 | Estado e cidade vêm de lista (API de localidades do IBGE); bairro é texto livre. |
+| RF-43 | Diocese vem de uma lista pré-carregada (dioceses do Brasil por regional da CNBB). Se não estiver na lista, pode ser digitada manualmente e fica pendente de revisão do Master. |
+| RF-44 | A paróquia é criada com ao menos uma comunidade: a **Matriz**, criada automaticamente. |
+| RF-45 | Comunidades têm **nome**, **sigla** (2–4 letras, única na paróquia, ex.: `NSF`, `SJO`) e endereço opcional. Podem ser desativadas (não excluídas, para manter histórico). |
+| RF-46 | Qualquer usuário logado pode buscar uma paróquia pelo código. |
+| RF-47 | Logo da paróquia e da pastoral aparecem no cabeçalho da escala exportada. |
+
+### 4.6 Liderança de comunidade
+
+**Convite:** o coordenador informa e-mail e comunidade.
+**Cadastro:** nome completo, senha (ou Google), data de nascimento, pastoral *(vem do convite)*, comunidade *(vem do convite)*, telefone, e-mail *(vem do convite)*.
+
+| ID | Requisito |
+|---|---|
+| RF-50 | A liderança gerencia servidores, missas e escalas da **sua comunidade** e da **sua pastoral**. |
+| RF-51 | A liderança pode se **desvincular** da comunidade. Fica sem vínculo até um coordenador convidá-la de novo. |
+
+### 4.7 Servidores do Altar
+
+**Convite:** coordenador ou liderança informa a comunidade e o e-mail do **responsável** ou do **próprio servidor** (se for maior de idade).
+
+**Cadastro:**
+
+- Nome completo
+- **Nome de exibição** — como aparece na escala (ex.: "Pedro Lopes", "Pedro Godoy", para diferenciar homônimos)
+- **Comunidade de origem** *(vem do convite)*
+- **Outras comunidades onde pode servir** (seleção múltipla entre as comunidades da paróquia)
+- Pastoral *(vem do convite)*
+- Data de nascimento
+- Habilidades (lista conforme a pastoral)
+- **Disponibilidade semanal**: para cada dia (domingo a sábado), turnos **Manhã**, **Meio-dia** e **Noite**
+- Telefone do servidor (opcional para menores)
+- Responsáveis: nome e telefone, um ou mais — **obrigatório para menores de 18 anos**; para adultos, contato de emergência opcional
+
+| ID | Requisito |
+|---|---|
+| RF-60 | Cadastro e login também via Google. |
+| RF-61 | **Quem faz login:** o responsável ou o próprio servidor. Um responsável pode gerenciar **vários dependentes** (ex.: irmãos coroinhas). Servidor adulto tem a própria conta. |
+| RF-62 | Coordenador/liderança pode editar habilidades, comunidades e disponibilidade do servidor. O servidor (ou responsável) também pode atualizar a própria disponibilidade. |
+| RF-63 | Servidor pode ser desativado (afastado) sem perder o histórico de escalas. |
+| RF-64 | Cada pastoral tem uma lista padrão de habilidades, e o coordenador pode **adicionar habilidades extras** para a sua paróquia. |
+| RF-65 | Ao registrar dados de menor, o sistema registra o **consentimento do responsável** (LGPD). |
+
+**Habilidades padrão:**
+
+| Pastoral | Habilidades |
+|---|---|
+| Coroinhas e Cerimoniários | Cerimoniário Principal, Aux. Ambão, Aux. Credência, Aux. Coroinhas, Librífero, Cruciferário, Ceroferário, Credência, Sino, Turiferário, Naviculário |
+| Leitores | Comentarista, 1ª Leitura, Salmista, 2ª Leitura, Preces |
+| Ministros | Distribuição da Comunhão, Exposição do Santíssimo, Comunhão aos Enfermos |
+| Pascom | Fotografia, Transmissão/Filmagem, Redes Sociais, Projeção/Som |
+
+### 4.8 Missas (celebrações)
+
+| ID | Requisito |
+|---|---|
+| RF-70 | Admins, coordenadores e lideranças cadastram missas com: comunidade, data, horário, **título/celebração** (ex.: "2º Domingo do Advento", "Missa da Graça", "Tríduo de Guadalupe", "Solenidade – Natal do Senhor"), tipo (dominical, semanal, solenidade, festa, devoção, especial), **Todos de Vestes** (sim/não) e observação. |
+| RF-71 | O dia da semana é calculado; para missa de sábado à tarde/noite o sistema sugere "Sábado (Vésperas do Domingo)". |
+| RF-72 | Liderança só cadastra missas na sua comunidade. |
+| RF-73 | **Missas recorrentes:** cadastrar uma vez "toda terça às 19h na Matriz — Missa da Graça" e o sistema gera as datas. Alterar ou cancelar uma data sem mexer nas outras. |
+| RF-74 | A missa é **única para todas as pastorais**: cada pastoral monta a sua escala dentro da mesma missa. Ao cadastrar, o sistema avisa se já existe missa na mesma comunidade e horário. |
+| RF-75 | Cancelar uma missa avisa os servidores já escalados. |
+
+### 4.9 Escalas
+
+| ID | Requisito |
+|---|---|
+| RF-80 | Para cada missa e pastoral, montar a escala: lista de **servidor → uma ou mais funções** (ex.: "Samuel — Cruciferário / Sino"). |
+| RF-81 | Ao escolher servidores, o sistema mostra primeiro quem: tem a habilidade, pode servir naquela comunidade (origem ou outras comunidades) e está **disponível** naquele dia/turno. Dá para ignorar o filtro. |
+| RF-82 | O mesmo servidor não pode aparecer duas vezes na mesma escala (junta as funções). Aviso se estiver em outra missa no mesmo horário. |
+| RF-83 | **Escala atribuída a grupo:** em vez de uma lista, a escala pode indicar um grupo responsável (ex.: "Seminaristas") com texto livre. |
+| RF-84 | **Todos de Vestes:** por padrão, **todos os servidores ativos da pastoral na paróquia** (todas as comunidades) são convocados; quem monta pode desmarcar comunidades. Eles recebem a missa em "Minhas próximas missas" com a indicação "presença — de vestes"; os que têm função aparecem com a função. |
+| RF-85 | **Cada comunidade monta a sua escala:** a liderança da comunidade monta as missas dela (podendo chamar servidores de outras comunidades que aceitam servir ali). Coordenadores podem montar/editar qualquer comunidade. |
+| RF-86 | **Escala paroquial do mês:** cada comunidade prepara o seu mês e marca como **pronta**. A escala paroquial só pode ser **publicada** para os servidores quando **todas as comunidades com missas no mês estiverem prontas**. Quem publica: coordenador ou Admin de Paróquia. Ajustes depois de publicada avisam só os servidores afetados. Servidores só veem o que está publicado. |
+| RF-86a | Estados da escala de cada comunidade no mês: **não iniciada**, **em andamento**, **pronta**. A liderança pode reabrir uma escala pronta enquanto a paroquial não for publicada. |
+| RF-86b | **Painel de andamento do mês:** coordenadores, Admins e lideranças veem, para cada comunidade, o estado da escala, quantas missas já estão preenchidas e quais faltam — para saber **qual comunidade está travando** a escala paroquial (ex.: a Matriz atrasou). |
+| RF-86c | Coordenadores, Admins e lideranças podem **abrir e ver as escalas (rascunho) de todas as comunidades** antes da publicação. Só editam as que têm permissão. |
+| RF-86d | O painel também mostra **conflitos entre comunidades** antes de publicar: servidor escalado em duas comunidades no mesmo horário ou acima do equilíbrio esperado. |
+| RF-86e | Coordenadores e Admins podem **cobrar** a comunidade atrasada (e-mail de lembrete para as lideranças dela). |
+| RF-87 | **Visualização no sistema** no formato da escala usada hoje: o mês da paróquia inteira, juntando todas as comunidades, agrupado por missa (data, hora, dia da semana, título, comunidade, destaque "TODOS DE VESTES"), com servidor "Nome (SIGLA)" e função(ões). Filtros: mês, comunidade, pastoral, servidor. |
+| RF-88 | Servidor (ou responsável) vê as próprias escalas na tela inicial ("Minhas próximas missas"), a **escala completa do mês** e as **escalas de meses anteriores**. |
+| RF-89 | Exportar a escala do mês como **PDF** (cabeçalho com logos, paróquia, pastoral e mês) e como **imagem** para o WhatsApp. |
+| RF-90 | **Resumo do servidor:** quantas vezes serviu no total e **em cada função**, por período (mês, trimestre, ano), considerando só as funções que ele sabe fazer. Visível para o servidor/responsável e para quem monta a escala. |
+| RF-91 | **Equilíbrio na montagem:** ao escolher quem vai numa função, a lista mostra quantas vezes cada candidato já fez **aquela função** no período e ordena quem fez menos primeiro — evitando que o mesmo servidor seja sempre Cerimoniário Principal. |
+| RF-92 | Painel de equilíbrio para coordenadores/lideranças: tabela servidor × função com as contagens do período, destacando quem está servindo muito ou pouco. |
+| RF-93 | Quantidade de servidores por função varia por tipo de missa (semana: 3–5; solenidade: 7–13). Modelo de escala por tipo de missa fica para a fase 2. |
+| RF-94 | **Confirmar presença em missa Todos de Vestes:** o servidor/responsável confirma se vai (todos devem ir paramentados, mesmo sem função). Quem monta vê a lista de confirmados. |
+| RF-95 | **Avisar que não pode ir:** em uma missa em que está escalado, o servidor/responsável marca ausência com motivo opcional. A liderança da comunidade é avisada por e-mail e a função aparece como **vaga** na escala até alguém ser escalado. |
+| RF-96 | **Pedir troca:** o servidor pede para sair de uma missa e pode indicar um substituto (que tenha a habilidade). A liderança da comunidade aprova ou recusa; ao aprovar, a escala é atualizada e os envolvidos são avisados. |
+
+### 4.10 Avisos e calendário
+
+| ID | Requisito |
+|---|---|
+| RF-100 | Exportar a escala do mês em **PDF/imagem** para postar no grupo de WhatsApp (ver RF-89). |
+| RF-101 | **E-mail ao publicar:** cada servidor (ou responsável) recebe por e-mail as próprias missas do mês publicado, incluindo as missas Todos de Vestes. |
+| RF-102 | **E-mail de mudança:** quem é incluído, removido ou tem a função alterada depois da publicação recebe aviso. |
+| RF-103 | **Adicionar ao calendário:** botão por missa e link de assinatura (`.ics`) com as próprias missas, para Google Agenda / calendário do celular. |
+| RF-104 | Notificações push (PWA) e lembrete na véspera ficam para a fase 2. |
+| RF-105 | **Lembrete mensal para preparar a escala:** todo **dia 20** (ex.: 20/11), coordenadores e Admins de Paróquia recebem um e-mail lembrando de preparar a escala do **mês seguinte** (dezembro), com link para o painel de andamento. As lideranças também recebem, já que cada comunidade monta a sua. |
+| RF-106 | O dia do lembrete é **configurável por paróquia** (padrão: 20). |
+| RF-107 | **Lembretes de cobrança:** a partir do lembrete, quem ainda não marcou a escala da comunidade como pronta recebe novos avisos (sugestão: dias 25 e 28). Coordenadores e Admins recebem um resumo de quais comunidades estão atrasadas. |
+| RF-108 | O lembrete também aparece como aviso no topo do painel ("Escala de dezembro: 2 de 7 comunidades prontas"). |
+
+### 4.11 Visibilidade por papel
+
+| Ação | Master | Admin Paróquia | Coordenador | Liderança | Servidor / Responsável |
+|---|:-:|:-:|:-:|:-:|:-:|
+| Convidar coordenador | ✅ | — | ✅ mesma pastoral | — | — |
+| Criar/vincular Admin de Paróquia | ✅ | — | — | — | — |
+| Cadastrar paróquia / pedir entrada | — | — | ✅ | — | — |
+| Aprovar pedido de entrada | ✅ | — | ✅ | — | — |
+| Editar paróquia e comunidades | ✅ | — | ✅ | — | — |
+| Convidar liderança | — | — | ✅ | — | — |
+| Convidar servidor | — | — | ✅ | ✅ comunidade | — |
+| CRUD de missas | — | ✅ | ✅ | ✅ comunidade | — |
+| Criar/editar escala | — | ✅ | ✅ pastoral | ✅ pastoral + comunidade | — |
+| Ver escalas (mês atual e anteriores) | — | ✅ todas | ✅ pastoral | ✅ pastoral | ✅ publicadas da pastoral |
+| Ver rascunhos e andamento de todas as comunidades | — | ✅ | ✅ pastoral | ✅ pastoral | — |
+| Marcar escala da comunidade como pronta | — | ✅ | ✅ | ✅ comunidade | — |
+| Publicar escala paroquial do mês | — | ✅ | ✅ pastoral | — | — |
+| Autorizar coordenador a cadastrar paróquia nova | ✅ | — | — | — | — |
+| Ver resumo/estatísticas por função | — | ✅ | ✅ | ✅ | ✅ próprio / dependentes |
+| Editar disponibilidade | — | — | ✅ | ✅ | ✅ própria / dependentes |
+| Confirmar presença / avisar ausência / pedir troca | — | — | — | — | ✅ própria / dependentes |
+| Aprovar troca | — | ✅ | ✅ | ✅ comunidade | — |
+
+---
+
+## 5. Regras de negócio
+
+| ID | Regra |
+|---|---|
+| RN-01 | Cada vínculo de coordenador ou liderança tem **uma pastoral**; a pessoa pode ter vários vínculos. |
+| RN-02 | Um coordenador tem no máximo **uma paróquia ativa** por vez, por pastoral. |
+| RN-03 | Coordenador que sai da paróquia fica sem vínculo; volta pedindo entrada ou sendo convidado. Cadastrar paróquia nova exige autorização do Master. |
+| RN-03a | A escala paroquial do mês (por pastoral) só é publicada quando todas as comunidades com missas naquele mês estão com a escala **pronta**. |
+| RN-04 | Liderança que se desvincula fica sem vínculo; só volta por convite de um coordenador. |
+| RN-05 | O último coordenador de uma pastoral pode sair; a pastoral fica "sem coordenação" e o Master é avisado para indicar outro. Lideranças continuam trabalhando. |
+| RN-06 | O código da paróquia é único e nunca muda. |
+| RN-07 | Convite é de uso único, expira e fica preso ao e-mail convidado. |
+| RN-08 | Servidor menor de 18 anos precisa de pelo menos um responsável. |
+| RN-09 | Na escala, o servidor deve pertencer à pastoral da escala e à paróquia (de qualquer comunidade dela). |
+| RN-10 | Um servidor aparece no máximo uma vez por escala; funções acumuladas ficam na mesma linha. |
+| RN-11 | A sigla da comunidade é única dentro da paróquia. |
+| RN-12 | Nada é excluído de verdade quando tem histórico (servidor, comunidade, missa com escala): usa-se desativação. |
+| RN-13 | Toda ação de vincular/desvincular/remover/aprovar fica registrada (quem, quando). |
+
+---
+
+## 6. Requisitos não funcionais
+
+| ID | Requisito |
+|---|---|
+| RNF-01 | **Mobile-first**: tudo deve funcionar bem em telas a partir de 360 px. A visão mensal da escala precisa ser legível no celular (cartões por missa, não tabela larga). |
+| RNF-02 | **PWA**: instalável na tela inicial; notificações push na fase 2. |
+| RNF-03 | **LGPD**: há dados de menores. Coletar só o necessário, registrar o consentimento do responsável, permitir exclusão/anonimização a pedido. |
+| RNF-04 | Senhas com hash forte (bcrypt/argon2); links de convite com token aleatório e só o hash salvo no banco. |
+| RNF-05 | Controle de acesso no **servidor** (back-end), nunca só na interface. |
+| RNF-06 | E-mails transacionais por um provedor com plano gratuito (ex.: Resend). Envios em lote (publicação do mês) respeitam o limite diário do plano. |
+| RNF-07 | **Custo zero no começo** (planos gratuitos); só passa a pagar se crescer. |
+| RNF-08 | Backup periódico do banco. Como o plano gratuito do Supabase tem backup limitado, fazer um dump agendado (ex.: GitHub Actions) e guardar fora do Supabase. |
+| RNF-10 | O plano gratuito do Supabase pausa projetos parados por alguns dias. Com uso semanal isso não deve acontecer, mas vale um "ping" agendado como garantia. |
+| RNF-09 | Interface em português, acessível (contraste, tamanho de fonte, botões grandes para uso no celular). |
+
+### Decisões técnicas
+
+| Item | Decisão |
+|---|---|
+| Front-end + back-end | **Next.js** (App Router, TypeScript), interface mobile-first, PWA |
+| Banco, login e permissões | **Supabase**: Postgres, Supabase Auth (e-mail/senha + Google), **Row Level Security** para garantir no banco quem vê o quê |
+| Hospedagem | Vercel (plano gratuito) + Supabase (plano gratuito) |
+| E-mail | Provedor com plano gratuito (ex.: Resend) |
+| Estado/cidade | API de localidades do IBGE |
+| Dioceses | Lista importada uma vez para o banco (seed) + digitação manual revisada pelo Master |
+| PDF/imagem da escala | Gerado no servidor a partir da mesma visão do mês |
+| Lembretes agendados | Tarefa diária (Vercel Cron ou `pg_cron` do Supabase) que verifica o dia de lembrete de cada paróquia e envia os e-mails |
+
+---
+
+## 7. Modelo de dados (rascunho)
+
+```mermaid
+erDiagram
+    USUARIO ||--o{ VINCULO : tem
+    PAROQUIA ||--o{ VINCULO : ""
+    COMUNIDADE |o--o{ VINCULO : ""
+    DIOCESE ||--o{ PAROQUIA : contem
+    PAROQUIA ||--|{ COMUNIDADE : tem
+    PAROQUIA ||--o{ PEDIDO_ENTRADA : recebe
+    COMUNIDADE ||--o{ SERVIDOR : "origem"
+    SERVIDOR }o--o{ COMUNIDADE : "pode servir em"
+    SERVIDOR ||--o{ DISPONIBILIDADE : tem
+    USUARIO |o--o{ SERVIDOR : "é o próprio ou responsável"
+    SERVIDOR }o--o{ RESPONSAVEL : ""
+    SERVIDOR }o--o{ HABILIDADE : sabe
+    COMUNIDADE ||--o{ CELEBRACAO : recebe
+    RECORRENCIA |o--o{ CELEBRACAO : gera
+    CELEBRACAO ||--o{ ESCALA : "uma por pastoral"
+    ESCALA ||--o{ ESCALA_ITEM : tem
+    ESCALA_ITEM }o--|| SERVIDOR : ""
+    ESCALA_ITEM }o--|{ HABILIDADE : "funções"
+    USUARIO ||--o{ CONVITE : envia
+    CELEBRACAO ||--o{ PRESENCA : "Todos de Vestes"
+    PRESENCA }o--|| SERVIDOR : ""
+    ESCALA_ITEM ||--o{ PEDIDO_TROCA : ""
+
+    USUARIO {
+        uuid id
+        string nome
+        string email
+        string telefone
+        date nascimento
+        string google_id
+        bool master
+    }
+    VINCULO {
+        uuid id
+        enum papel
+        enum pastoral
+        uuid paroquia_id
+        uuid comunidade_id
+        bool principal
+        enum status
+        date inicio
+        date fim
+    }
+    PEDIDO_ENTRADA {
+        uuid id
+        uuid usuario_id
+        enum pastoral
+        enum status
+        uuid decidido_por
+    }
+    PAROQUIA {
+        uuid id
+        string codigo
+        string nome
+        string uf
+        string cidade
+        string bairro
+        string forania
+        string logo_url
+        int dia_lembrete_escala
+    }
+    COMUNIDADE {
+        uuid id
+        string nome
+        string sigla
+        string endereco
+        bool matriz
+        bool ativa
+    }
+    DIOCESE {
+        uuid id
+        string nome
+        string regional
+        string uf
+        bool revisada
+    }
+    SERVIDOR {
+        uuid id
+        string nome_completo
+        string nome_exibicao
+        date nascimento
+        string telefone
+        enum pastoral
+        bool ativo
+    }
+    DISPONIBILIDADE {
+        enum dia_semana
+        enum turno
+    }
+    RESPONSAVEL {
+        uuid id
+        string nome
+        string telefone
+        string parentesco
+        datetime consentimento_em
+    }
+    HABILIDADE {
+        uuid id
+        enum pastoral
+        string nome
+        int ordem
+        uuid paroquia_id
+    }
+    RECORRENCIA {
+        uuid id
+        enum dia_semana
+        time hora
+        string titulo
+    }
+    CELEBRACAO {
+        uuid id
+        datetime data_hora
+        string titulo
+        enum tipo
+        bool todos_de_vestes
+        string observacao
+    }
+    ESCALA {
+        uuid id
+        enum pastoral
+        string grupo_responsavel
+    }
+    ESCALA_COMUNIDADE_MES {
+        uuid comunidade_id
+        enum pastoral
+        string mes
+        enum status
+        uuid marcada_pronta_por
+    }
+    ESCALA_PAROQUIA_MES {
+        uuid paroquia_id
+        enum pastoral
+        string mes
+        enum status
+        datetime publicada_em
+        uuid publicada_por
+    }
+    PEDIDO_NOVA_PAROQUIA {
+        uuid id
+        uuid usuario_id
+        string nome_paroquia
+        enum status
+        uuid decidido_por
+    }
+    ESCALA_ITEM {
+        uuid id
+        int ordem
+        enum situacao
+        string motivo_ausencia
+    }
+    PRESENCA {
+        uuid id
+        enum status
+        datetime respondido_em
+    }
+    PEDIDO_TROCA {
+        uuid id
+        uuid substituto_sugerido_id
+        enum status
+        uuid decidido_por
+    }
+    CONVITE {
+        uuid id
+        string email
+        enum papel
+        enum pastoral
+        string token_hash
+        datetime expira_em
+        enum status
+    }
+```
+
+- `VINCULO.papel`: `ADMIN_PAROQUIA`, `COORDENADOR`, `LIDERANCA`. `principal` é só o título.
+- `DISPONIBILIDADE.turno`: `MANHA`, `MEIO_DIA`, `NOITE`.
+- `HABILIDADE.paroquia_id` nulo = habilidade padrão do sistema; preenchido = habilidade extra da paróquia. `ordem` define a ordem na escala (Cerimoniário Principal primeiro, Naviculário por último).
+- `ESCALA_ITEM.situacao`: `ESCALADO`, `AUSENCIA_AVISADA`, `TROCA_PEDIDA`. `PRESENCA.status`: `PENDENTE`, `CONFIRMADO`, `NAO_VAI`.
+- `ESCALA.grupo_responsavel` preenchido (ex.: "Seminaristas") = escala sem lista de servidores.
+- `ESCALA_COMUNIDADE_MES.status`: `NAO_INICIADA`, `EM_ANDAMENTO`, `PRONTA`. `ESCALA_PAROQUIA_MES.status`: `RASCUNHO`, `PUBLICADA`. Uma missa é visível aos servidores quando a `ESCALA_PAROQUIA_MES` do mês dela está publicada.
+- Um `SERVIDOR` pode não ter login próprio (criança): quem acessa é o responsável.
+
+---
+
+## 8. Fluxos principais
+
+1. **Primeiro uso:** Master convida Coordenador → coordenador conclui cadastro → busca a paróquia → (não acha) cadastra paróquia e comunidades com siglas → recebe o código.
+2. **Outras pastorais:** Master convida coordenador dos Leitores → ele informa o código da paróquia → pede entrada → um coordenador da paróquia aprova.
+3. **Montar a equipe:** coordenador convida outros coordenadores e lideranças → lideranças convidam servidores/responsáveis → servidores informam habilidades e disponibilidade.
+4. **Missas:** Admin/coordenador cadastra a agenda recorrente do mês e as celebrações especiais (solenidades, Todos de Vestes).
+5. **Escala:** no dia 20, coordenadores, Admins e lideranças recebem o lembrete do mês seguinte → a liderança de cada comunidade abre o mês → para cada missa escolhe servidores (filtrados por habilidade, comunidade e disponibilidade, ordenados por quem fez menos aquela função) e funções → marca a escala da comunidade como **pronta** → coordenadores/Admins acompanham no painel quais comunidades faltam → quando todas estão prontas, o coordenador ou Admin **publica a escala paroquial** → servidores recebem e-mail → exporta PDF/imagem para o WhatsApp.
+6. **Servidor/responsável:** abre o app → vê "Minhas próximas missas", a escala do mês, meses anteriores e o resumo de quantas vezes serviu em cada função.
+
+---
+
+## 9. Referência: escala atual (dezembro/2026)
+
+O que a escala em PDF usada hoje mostra e que o sistema precisa reproduzir:
+
+- Uma escala **mensal** da pastoral, para a paróquia toda, com cabeçalho (logos, paróquia, forania, mês/ano).
+- Cada missa: data, hora, dia da semana, título litúrgico, comunidade e, quando for o caso, **TODOS DE VESTES** em destaque.
+- Cada linha: "Nome de exibição (SIGLA da comunidade de origem)" e uma ou mais funções separadas por " / ".
+- Servidores servem em comunidades diferentes da sua (ex.: "Victoria (SMA)" na Matriz).
+- Algumas missas ficam com um grupo ("Seminaristas") em vez de lista de nomes.
+- Erros que o sistema evita: mesmo servidor duplicado na mesma missa, sigla faltando, função digitada errada ("Ceroferário / / Sino").
+
+Ver também: [02-duvidas-e-sugestoes.md](02-duvidas-e-sugestoes.md) · [03-roadmap.md](03-roadmap.md)
