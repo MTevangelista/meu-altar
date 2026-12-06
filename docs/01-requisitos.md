@@ -315,192 +315,222 @@ flowchart TD
 
 ---
 
-## 7. Modelo de dados (rascunho)
+## 7. Modelo de dados
+
+Os nomes no código (tabelas, colunas, valores) ficam **em inglês**; a tabela abaixo liga cada termo do domínio ao nome usado no banco. O esquema completo está em `supabase/migrations/`.
+
+| Domínio (português) | Código (inglês) |
+|---|---|
+| Usuário / perfil | `profile` |
+| Vínculo | `membership` (`role`: `PARISH_ADMIN`, `COORDINATOR`, `COMMUNITY_LEADER`) |
+| Pastoral | `ministry`: `ALTAR_SERVERS` (Coroinhas e Cerimoniários), `LECTORS` (Leitores), `MINISTERS` (Ministros), `COMMUNICATIONS` (Pascom) |
+| Paróquia | `parish` (`code` = código `PAR-XXXXXX`) |
+| Comunidade / Matriz / sigla | `community` / `is_main_church` / `abbreviation` |
+| Diocese / forania | `diocese` / `parish.deanery` |
+| Convite | `invitation` |
+| Pedido de entrada | `join_request` |
+| Pedido de nova paróquia | `new_parish_request` |
+| Servidor | `altar_server` (`display_name` = nome na escala; `home_community_id` = comunidade de origem) |
+| Cargo: Coroinha / Cerimoniário | `altar_server.role`: `SERVER` / `MASTER_OF_CEREMONIES` |
+| Responsável | `guardian` |
+| Outras comunidades onde pode servir | `altar_server_community` |
+| Disponibilidade / turno | `availability` / `shift`: `MORNING`, `MIDDAY`, `EVENING` |
+| Habilidade / função | `skill` (`master_of_ceremonies_only` = só cerimoniário) e `altar_server_skill` |
+| Missa recorrente | `mass_recurrence` |
+| Celebração / missa | `mass` (`all_vested` = Todos de Vestes) |
+| Comunidade dispensada do Todos de Vestes | `mass_excused_community` |
+| Escala / linha da escala / funções na linha | `roster` / `roster_entry` / `roster_entry_skill` |
+| Presença (Todos de Vestes) | `attendance` |
+| Pedido de troca | `swap_request` |
+| Escala da comunidade no mês | `community_month_roster` |
+| Escala paroquial do mês | `parish_month_roster` |
+| Auditoria | `audit_log` |
 
 ```mermaid
 erDiagram
-    USUARIO ||--o{ VINCULO : tem
-    PAROQUIA ||--o{ VINCULO : ""
-    COMUNIDADE |o--o{ VINCULO : ""
-    DIOCESE ||--o{ PAROQUIA : contem
-    PAROQUIA ||--|{ COMUNIDADE : tem
-    PAROQUIA ||--o{ PEDIDO_ENTRADA : recebe
-    COMUNIDADE ||--o{ SERVIDOR : "origem"
-    SERVIDOR }o--o{ COMUNIDADE : "pode servir em"
-    SERVIDOR ||--o{ DISPONIBILIDADE : tem
-    USUARIO |o--o{ SERVIDOR : "é o próprio ou responsável"
-    SERVIDOR }o--o{ RESPONSAVEL : ""
-    SERVIDOR }o--o{ HABILIDADE : sabe
-    COMUNIDADE ||--o{ CELEBRACAO : recebe
-    RECORRENCIA |o--o{ CELEBRACAO : gera
-    CELEBRACAO ||--o{ ESCALA : "uma por pastoral"
-    ESCALA ||--o{ ESCALA_ITEM : tem
-    ESCALA_ITEM }o--|| SERVIDOR : ""
-    ESCALA_ITEM }o--|{ HABILIDADE : "funções"
-    USUARIO ||--o{ CONVITE : envia
-    CELEBRACAO ||--o{ PRESENCA : "Todos de Vestes"
-    PRESENCA }o--|| SERVIDOR : ""
-    ESCALA_ITEM ||--o{ PEDIDO_TROCA : ""
+    PROFILE ||--o{ MEMBERSHIP : has
+    PARISH ||--o{ MEMBERSHIP : ""
+    COMMUNITY |o--o{ MEMBERSHIP : ""
+    DIOCESE ||--o{ PARISH : contains
+    PARISH ||--|{ COMMUNITY : has
+    PARISH ||--o{ JOIN_REQUEST : receives
+    COMMUNITY ||--o{ ALTAR_SERVER : "home community"
+    ALTAR_SERVER }o--o{ COMMUNITY : "can serve at"
+    ALTAR_SERVER ||--o{ AVAILABILITY : has
+    PROFILE |o--o{ ALTAR_SERVER : "self or guardian"
+    ALTAR_SERVER ||--o{ GUARDIAN : ""
+    ALTAR_SERVER }o--o{ SKILL : knows
+    COMMUNITY ||--o{ MASS : hosts
+    MASS_RECURRENCE |o--o{ MASS : generates
+    MASS ||--o{ ROSTER : "one per ministry"
+    ROSTER ||--o{ ROSTER_ENTRY : has
+    ROSTER_ENTRY }o--|| ALTAR_SERVER : ""
+    ROSTER_ENTRY }o--|{ SKILL : "roles"
+    PROFILE ||--o{ INVITATION : sends
+    MASS ||--o{ ATTENDANCE : "all vested"
+    ATTENDANCE }o--|| ALTAR_SERVER : ""
+    ROSTER_ENTRY ||--o{ SWAP_REQUEST : ""
 
-    USUARIO {
+    PROFILE {
         uuid id
-        string nome
+        string name
         string email
-        string telefone
-        date nascimento
-        string google_id
-        bool master
+        string phone
+        date birth_date
+        bool is_master
+        bool active
     }
-    VINCULO {
+    MEMBERSHIP {
         uuid id
-        enum papel
-        enum pastoral
-        uuid paroquia_id
-        uuid comunidade_id
-        bool principal
+        enum role
+        enum ministry
+        uuid parish_id
+        uuid community_id
+        bool is_lead
         enum status
-        date inicio
-        date fim
+        timestamp started_at
+        timestamp ended_at
     }
-    PEDIDO_ENTRADA {
+    JOIN_REQUEST {
         uuid id
-        uuid usuario_id
-        enum pastoral
+        uuid user_id
+        uuid parish_id
+        enum ministry
         enum status
-        uuid decidido_por
+        uuid decided_by
     }
-    PAROQUIA {
+    PARISH {
         uuid id
-        string codigo
-        string nome
-        string uf
-        string cidade
-        string bairro
-        string forania
-        string logo_url
-        int dia_lembrete_escala
+        string code
+        string name
+        string state
+        string city
+        string neighborhood
+        string deanery
+        string logo_path
+        int roster_reminder_day
     }
-    COMUNIDADE {
+    COMMUNITY {
         uuid id
-        string nome
-        string sigla
-        string endereco
-        bool matriz
-        bool ativa
+        string name
+        string abbreviation
+        string address
+        bool is_main_church
+        bool active
     }
     DIOCESE {
         uuid id
-        string nome
-        string regional
-        string uf
-        bool revisada
+        string name
+        string region
+        string state
+        bool reviewed
     }
-    SERVIDOR {
+    ALTAR_SERVER {
         uuid id
-        string nome_completo
-        string nome_exibicao
-        string foto_url
-        date nascimento
-        string telefone
-        enum pastoral
-        enum cargo
-        bool ativo
+        string full_name
+        string display_name
+        string photo_path
+        date birth_date
+        string phone
+        enum ministry
+        enum role
+        bool active
     }
-    DISPONIBILIDADE {
-        enum dia_semana
-        enum turno
+    AVAILABILITY {
+        smallint weekday
+        enum shift
     }
-    RESPONSAVEL {
+    GUARDIAN {
         uuid id
-        string nome
-        string telefone
-        string parentesco
-        datetime consentimento_em
+        string name
+        string phone
+        string relationship
+        timestamp consent_at
     }
-    HABILIDADE {
+    SKILL {
         uuid id
-        enum pastoral
-        string nome
-        int ordem
-        bool so_cerimoniario
-        uuid paroquia_id
+        enum ministry
+        string name
+        int sort_order
+        bool master_of_ceremonies_only
+        uuid parish_id
     }
-    RECORRENCIA {
+    MASS_RECURRENCE {
         uuid id
-        enum dia_semana
-        time hora
-        string titulo
+        smallint weekday
+        time start_time
+        string title
     }
-    CELEBRACAO {
+    MASS {
         uuid id
-        datetime data_hora
-        string titulo
-        enum tipo
-        bool todos_de_vestes
-        string observacao
+        timestamp starts_at
+        string title
+        enum mass_type
+        bool all_vested
+        string notes
     }
-    ESCALA {
+    ROSTER {
         uuid id
-        enum pastoral
-        string grupo_responsavel
+        enum ministry
+        string assigned_group
     }
-    ESCALA_COMUNIDADE_MES {
-        uuid comunidade_id
-        enum pastoral
-        string mes
+    COMMUNITY_MONTH_ROSTER {
+        uuid community_id
+        enum ministry
+        date month
         enum status
-        uuid marcada_pronta_por
+        uuid updated_by
     }
-    ESCALA_PAROQUIA_MES {
-        uuid paroquia_id
-        enum pastoral
-        string mes
+    PARISH_MONTH_ROSTER {
+        uuid parish_id
+        enum ministry
+        date month
         enum status
-        datetime publicada_em
-        uuid publicada_por
+        timestamp published_at
+        uuid published_by
     }
-    PEDIDO_NOVA_PAROQUIA {
+    NEW_PARISH_REQUEST {
         uuid id
-        uuid usuario_id
-        string nome_paroquia
+        uuid user_id
+        string parish_name
         enum status
-        uuid decidido_por
+        uuid decided_by
     }
-    ESCALA_ITEM {
+    ROSTER_ENTRY {
         uuid id
-        int ordem
-        enum situacao
-        string motivo_ausencia
+        int sort_order
+        enum status
+        string absence_reason
     }
-    PRESENCA {
+    ATTENDANCE {
         uuid id
         enum status
-        datetime respondido_em
+        timestamp responded_at
     }
-    PEDIDO_TROCA {
+    SWAP_REQUEST {
         uuid id
-        uuid substituto_sugerido_id
+        uuid suggested_substitute_id
         enum status
-        uuid decidido_por
+        uuid decided_by
     }
-    CONVITE {
+    INVITATION {
         uuid id
         string email
-        enum papel
-        enum pastoral
+        enum role
+        enum ministry
         string token_hash
-        datetime expira_em
+        timestamp expires_at
         enum status
     }
 ```
 
-- `VINCULO.papel`: `ADMIN_PAROQUIA`, `COORDENADOR`, `LIDERANCA`. `principal` é só o título.
-- `DISPONIBILIDADE.turno`: `MANHA`, `MEIO_DIA`, `NOITE`.
-- `HABILIDADE.paroquia_id` nulo = habilidade padrão do sistema; preenchido = habilidade extra da paróquia. `ordem` define a ordem na escala (Cerimoniário Principal primeiro, Naviculário por último).
-- `ESCALA_ITEM.situacao`: `ESCALADO`, `AUSENCIA_AVISADA`, `TROCA_PEDIDA`. `PRESENCA.status`: `PENDENTE`, `CONFIRMADO`, `NAO_VAI`.
-- `ESCALA.grupo_responsavel` preenchido (ex.: "Seminaristas") = escala sem lista de servidores.
-- `ESCALA_COMUNIDADE_MES.status`: `NAO_INICIADA`, `EM_ANDAMENTO`, `PRONTA`. `ESCALA_PAROQUIA_MES.status`: `RASCUNHO`, `PUBLICADA`. Uma missa é visível aos servidores quando a `ESCALA_PAROQUIA_MES` do mês dela está publicada.
-- Um `SERVIDOR` pode não ter login próprio (criança): quem acessa é o responsável.
+- `membership.is_lead` é só o título "Principal". Admin de Paróquia não tem `ministry`; liderança sempre tem `community_id`.
+- `skill.parish_id` nulo = habilidade padrão do sistema; preenchido = habilidade extra da paróquia. `sort_order` define a ordem na escala (Cerimoniário Principal primeiro, Naviculário por último).
+- `roster_entry.status`: `ASSIGNED`, `ABSENCE_REPORTED`, `SWAP_REQUESTED`. `attendance.status`: `PENDING`, `CONFIRMED`, `DECLINED`.
+- `roster.assigned_group` preenchido (ex.: "Seminaristas") = escala sem lista de servidores.
+- `community_month_roster.status`: `NOT_STARTED`, `IN_PROGRESS`, `READY`. `parish_month_roster.status`: `DRAFT`, `PUBLISHED`. Uma missa é visível aos servidores quando a `parish_month_roster` do mês dela está publicada.
+- Um `altar_server` pode não ter login próprio (criança): quem acessa é o responsável (`guardian.user_id`).
+- Dados completos do servidor (nascimento, telefone) só para a equipe da pastoral e para o próprio servidor/responsável; os demais membros da paróquia veem a view `altar_server_public` (nome na escala, sigla, foto).
 
 ---
 

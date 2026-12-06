@@ -7,7 +7,7 @@ A ideia é colocar no ar rápido algo que **substitua a planilha/mensagem de Wha
 - Confirmar as premissas marcadas com ⏳ em [02-duvidas-e-sugestoes.md](02-duvidas-e-sugestoes.md).
 - Criar projetos Next.js + Supabase + Vercel (planos gratuitos).
 - ✅ Rascunhar as telas principais (wireframes mobile): [canvas no Claude](https://claude.ai/artifact/NfUzMetWDLkQg9PFfKMd31) — início do servidor, escala do mês, montar escala, andamento do mês, cadastro do servidor e entrada por convite.
-- Rascunhar as telas restantes: habilidades e cargo do servidor (coordenação), cadastro de paróquia/comunidades, missas recorrentes, convites, aprovações (troca, pedido de entrada) e área do Master.
+- ✅ Rascunhar as telas de gestão (mesmo canvas): habilidades e cargo do servidor (coordenação), cadastro de paróquia/comunidades, missas recorrentes, convites, aprovações (troca, ausência, pedido de entrada) e área do Master.
 - Levantar a fonte da lista de dioceses (Q23).
 
 ## Fase 1 — MVP
