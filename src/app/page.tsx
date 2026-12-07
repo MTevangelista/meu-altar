@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { Suspense } from 'react';
 import { signOut } from '@/app/login/actions';
 import { getSession } from '@/lib/data/session';
@@ -16,7 +17,19 @@ export default function HomePage() {
 async function Dashboard() {
   const session = await getSession();
   const firstName = session.name.split(' ')[0] || session.email;
-  const hasNothing = !session.isMaster && session.memberships.length === 0 && session.altarServers.length === 0;
+  const hasNothing =
+    !session.isMaster &&
+    session.memberships.length === 0 &&
+    session.altarServers.length === 0 &&
+    session.ministriesWithoutParish.length === 0;
+  const canInvite =
+    session.isMaster || session.memberships.some((membership) => membership.role !== 'PARISH_ADMIN');
+  const shortcuts = [
+    ...(canInvite ? [{ href: '/invitations', title: 'Convites', description: 'Convidar servidores e equipe' }] : []),
+    ...(session.memberships.length > 0
+      ? [{ href: '/altar-servers', title: 'Servidores', description: 'Cadastros e quem aguarda habilidades' }]
+      : []),
+  ];
 
   return (
     <>
@@ -43,6 +56,30 @@ async function Dashboard() {
             Peça um convite à coordenação ou à liderança da sua pastoral. Quando aceitar o convite, ele aparece aqui.
           </p>
         </section>
+      )}
+
+      {session.ministriesWithoutParish.map((ministry) => (
+        <section key={ministry} className="rounded-[14px] border border-line bg-white p-4 text-sm leading-relaxed">
+          <p className="font-semibold">Você coordena {MINISTRY_LABELS[ministry]}, mas ainda não tem paróquia.</p>
+          <p className="mt-1 text-muted">
+            O próximo passo é cadastrar a sua paróquia ou pedir entrada numa que já existe. Essa parte chega em breve.
+          </p>
+        </section>
+      ))}
+
+      {shortcuts.length > 0 && (
+        <nav className="grid grid-cols-2 gap-3">
+          {shortcuts.map((shortcut) => (
+            <Link
+              key={shortcut.href}
+              href={shortcut.href}
+              className="flex flex-col gap-1 rounded-[14px] border border-line bg-white p-4"
+            >
+              <strong className="text-[15px]">{shortcut.title}</strong>
+              <span className="text-xs leading-snug text-muted">{shortcut.description}</span>
+            </Link>
+          ))}
+        </nav>
       )}
 
       {session.memberships.length > 0 && (
