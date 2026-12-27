@@ -63,6 +63,19 @@ export async function getInviteContexts(session: Session): Promise<InviteContext
 
   if (session.isMaster) {
     contexts.push({ key: 'master', label: 'Master · coordenadores sem paróquia', ministry: null, parishId: null, roles: ['COORDINATOR'], communities: [] });
+    // Por paróquia: indicar coordenador para pastoral sem coordenação (RF-14) e criar Admins (RF-12).
+    const supabase = await createServerSupabaseClient();
+    const { data } = await supabase.from('parish').select('id, name').eq('active', true).order('name');
+    for (const parish of data ?? []) {
+      contexts.push({
+        key: `parish-${parish.id}`,
+        label: `Master · ${parish.name}`,
+        ministry: null,
+        parishId: parish.id,
+        roles: ['COORDINATOR', 'PARISH_ADMIN'],
+        communities: [],
+      });
+    }
   }
   return contexts;
 }

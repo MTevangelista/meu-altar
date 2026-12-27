@@ -1,6 +1,6 @@
 import 'server-only';
 import { redirect } from 'next/navigation';
-import type { MembershipRole, Ministry } from '@/lib/labels';
+import type { MembershipRole, Ministry, RequestStatus } from '@/lib/labels';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 
 export type Membership = {
@@ -19,6 +19,19 @@ export type AccountAltarServer = {
   isSelf: boolean;
 };
 
+// Pastoral que a pessoa coordena sem paróquia (RF-20, RF-26) e o andamento dos pedidos dela.
+export type ParishlessMinistry = {
+  ministry: Ministry;
+  // Convite novo do Master ou autorização aprovada: pode cadastrar a paróquia.
+  can_create: boolean;
+  new_parish_request_id: string | null;
+  new_parish_request_status: RequestStatus | null;
+  new_parish_request_name: string | null;
+  join_request_id: string | null;
+  join_parish_name: string | null;
+  join_parish_code: string | null;
+};
+
 export type Session = {
   id: string;
   name: string;
@@ -26,8 +39,7 @@ export type Session = {
   isMaster: boolean;
   memberships: Membership[];
   altarServers: AccountAltarServer[];
-  // Pastorais em que a pessoa aceitou ser coordenadora mas ainda não tem paróquia (RF-20).
-  ministriesWithoutParish: Ministry[];
+  parishless: ParishlessMinistry[];
 };
 
 type GuardianRow = {
@@ -42,7 +54,7 @@ export async function getSession(): Promise<Session> {
   const userId = claimsData?.claims.sub;
   if (!userId) redirect('/login');
 
-  const [profile, memberships, ownServers, dependents, coordinatorInvitations] = await Promise.all([
+  const [profile, memberships, ownServers, dependents, parishless] = await Promise.all([
     supabase.from('profile').select('name, email, is_master').eq('id', userId).single(),
     supabase
       .from('membership')
@@ -51,12 +63,7 @@ export async function getSession(): Promise<Session> {
       .eq('status', 'ACTIVE'),
     supabase.from('altar_server').select('id, display_name, ministry').eq('user_id', userId).eq('active', true),
     supabase.from('guardian').select('altar_server:altar_server_id (id, display_name, ministry, active)').eq('user_id', userId),
-    supabase
-      .from('invitation')
-      .select('ministry')
-      .eq('accepted_by', userId)
-      .eq('role', 'COORDINATOR')
-      .is('parish_id', null),
+    supabase.rpc('my_parishless_ministries'),
   ]);
 
   if (profile.error || !profile.data) redirect('/login');
@@ -70,12 +77,6 @@ export async function getSession(): Promise<Session> {
   ];
 
   const activeMemberships = (memberships.data ?? []) as unknown as Membership[];
-  const coordinatedMinistries = new Set(
-    activeMemberships.filter((membership) => membership.role === 'COORDINATOR').map((membership) => membership.ministry),
-  );
-  const ministriesWithoutParish = [
-    ...new Set(((coordinatorInvitations.data ?? []) as { ministry: Ministry }[]).map((invitation) => invitation.ministry)),
-  ].filter((ministry) => !coordinatedMinistries.has(ministry));
 
   return {
     id: userId,
@@ -84,6 +85,6 @@ export async function getSession(): Promise<Session> {
     isMaster: profile.data.is_master,
     memberships: activeMemberships,
     altarServers,
-    ministriesWithoutParish,
+    parishless: (parishless.data ?? []) as ParishlessMinistry[],
   };
 }

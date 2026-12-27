@@ -52,10 +52,20 @@ Aplicação web mobile-first para gerenciar os Servidores do Altar (Coroinhas e 
 ## Convites e cadastro
 
 - **Convites** (`/invitations`): o Master convida coordenadores; a coordenação convida coordenadores, lideranças e servidores da pastoral; a liderança convida servidores da sua comunidade. O convite vale 7 dias, é de uso único e só funciona com o e-mail convidado. Reenviar gera um link novo e invalida o anterior.
-- **Link do convite** (`/invite/<token>`): a pessoa cria a conta (senha ou Google) ou entra, se o e-mail já tem conta. Coordenação e liderança confirmam os dados e ganham o vínculo; coordenador convidado pelo Master fica sem paróquia até cadastrá-la (próxima etapa).
+- **Link do convite** (`/invite/<token>`): a pessoa cria a conta (senha ou Google) ou entra, se o e-mail já tem conta. Coordenação e liderança confirmam os dados e ganham o vínculo; coordenador convidado pelo Master fica sem paróquia até cadastrá-la ou entrar numa que já existe.
 - **Cadastro do servidor** (`/invite/<token>/altar-server`): em 3 passos, o responsável (ou o próprio servidor, se for maior de idade) informa os dados, o nome na escala (conferido enquanto digita), onde e quando pode servir e, para menores, a autorização do responsável.
 - **Servidores** (`/altar-servers`): a equipe vê os cadastros, com os novos na lista "Aguardando habilidades".
 - As regras ficam nas RPCs de `supabase/migrations/*_invitations.sql`; o banco guarda só o hash do token.
+
+## Paróquias
+
+- **Cadastrar** (`/parishes/new`): o coordenador convidado pelo Master informa nome, estado e cidade (lista do IBGE), bairro, diocese (da lista ou digitada à mão, revisada depois pelo Master), forania, a Matriz e as outras comunidades com sigla. Antes de salvar, o sistema mostra paróquias parecidas na mesma cidade. Quem cadastra vira coordenador "Principal" e recebe o código `PAR-XXXXXX`.
+- **Entrar pelo código** (`/parishes/join?code=PAR-XXXXXX`): coordenador sem paróquia pede entrada; qualquer coordenador da paróquia (ou o Master) aprova em `/approvals`.
+- **Sair e pedir autorização** (`/parishes/request`): quem sai da coordenação fica sem paróquia; para cadastrar uma paróquia nova, precisa que o Master autorize. Cada convite ou autorização vale para um cadastro só.
+- **Página da paróquia** (`/parishes/<id>`): código para compartilhar (link e WhatsApp), dados, comunidades (adicionar, editar, desativar; a Matriz não sai) e o botão de sair.
+- **Área do Master** (`/master`): resumo, pedidos de nova paróquia, dioceses digitadas (`/master/dioceses`), pastorais sem coordenação e a lista de paróquias. Para indicar coordenador ou criar Admin de Paróquia, os convites do Master têm uma opção por paróquia.
+- As regras ficam nas RPCs de `supabase/migrations/*_parishes.sql`.
+- A lista de dioceses ainda está vazia: até importá-la (Q23), toda diocese é digitada e passa pela revisão do Master.
 
 ## Testes e verificações
 

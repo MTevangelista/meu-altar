@@ -12,10 +12,16 @@ const ROLE_OPTION_LABELS: Record<InvitationRole, string> = {
   COORDINATOR: 'Coordenador',
 };
 
-export function InviteForm({ contexts }: { contexts: InviteContext[] }) {
-  const [contextKey, setContextKey] = useState(contexts[0].key);
+type Initial = { contextKey?: string; role?: InvitationRole; ministry?: Ministry };
+
+export function InviteForm({ contexts, initial = {} }: { contexts: InviteContext[]; initial?: Initial }) {
+  const [contextKey, setContextKey] = useState(
+    contexts.find((item) => item.key === initial.contextKey)?.key ??
+      contexts.find((item) => initial.role && item.roles.includes(initial.role))?.key ??
+      contexts[0].key,
+  );
   const context = contexts.find((item) => item.key === contextKey) ?? contexts[0];
-  const [role, setRole] = useState<InvitationRole>(context.roles[0]);
+  const [role, setRole] = useState<InvitationRole>(initial.role ?? context.roles[0]);
   const [state, create, isPending] = useActionState<InvitationLinkState, FormData>(createInvitation, {});
 
   const currentRole = context.roles.includes(role) ? role : context.roles[0];
@@ -45,7 +51,7 @@ export function InviteForm({ contexts }: { contexts: InviteContext[] }) {
       {context.roles.length > 1 && (
         <fieldset className="flex flex-col gap-1.5">
           <legend className="mb-1.5 text-[13px] font-semibold">Convidar como</legend>
-          <div className="grid grid-cols-3 gap-2">
+          <div className={`grid gap-2 ${context.roles.length === 2 ? 'grid-cols-2' : 'grid-cols-3'}`}>
             {context.roles.map((value) => (
               <button
                 key={value}
@@ -63,9 +69,9 @@ export function InviteForm({ contexts }: { contexts: InviteContext[] }) {
         </fieldset>
       )}
 
-      {!context.ministry && (
+      {!context.ministry && currentRole !== 'PARISH_ADMIN' && (
         <Field label="Pastoral">
-          <select name="ministry" required defaultValue="" className={inputClassName}>
+          <select name="ministry" required defaultValue={initial.ministry ?? ''} className={inputClassName}>
             <option value="" disabled>
               Escolha a pastoral
             </option>

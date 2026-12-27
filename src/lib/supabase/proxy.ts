@@ -43,7 +43,8 @@ export async function updateSession(request: NextRequest) {
     url.pathname = '/login';
     url.search = '';
     if (request.nextUrl.pathname !== '/') {
-      url.searchParams.set('next', request.nextUrl.pathname);
+      // Mantém a query (ex.: o código no link de entrada na paróquia).
+      url.searchParams.set('next', request.nextUrl.pathname + request.nextUrl.search);
     }
     return NextResponse.redirect(url);
   }

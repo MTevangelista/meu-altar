@@ -11,11 +11,11 @@ import { InviteForm } from './invite-form';
 
 export const metadata: Metadata = { title: 'Convites' };
 
-export default function InvitationsPage() {
+export default function InvitationsPage({ searchParams }: PageProps<'/invitations'>) {
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col gap-6 px-5 py-6">
       <Suspense fallback={<p className="text-sm text-muted">Carregando…</p>}>
-        <Invitations />
+        <Invitations searchParams={searchParams} />
       </Suspense>
     </main>
   );
@@ -56,9 +56,18 @@ function describeRow(row: InvitationRow, status: InvitationStatus): string {
   return parts.join(' · ');
 }
 
-async function Invitations() {
-  const session = await getSession();
+const isRole = (value: unknown): value is InvitationRole => typeof value === 'string' && value in INVITATION_ROLE_LABELS;
+const isMinistry = (value: unknown): value is Ministry => typeof value === 'string' && value in MINISTRY_LABELS;
+
+async function Invitations({ searchParams }: Pick<PageProps<'/invitations'>, 'searchParams'>) {
+  const [session, query] = await Promise.all([getSession(), searchParams]);
   const contexts = await getInviteContexts(session);
+  // Links da área do Master já escolhem a paróquia, o papel e a pastoral.
+  const initial = {
+    contextKey: typeof query.context === 'string' ? query.context : undefined,
+    role: isRole(query.role) ? query.role : undefined,
+    ministry: isMinistry(query.ministry) ? query.ministry : undefined,
+  };
 
   const supabase = await createServerSupabaseClient();
   const { data } = await supabase
@@ -79,7 +88,7 @@ async function Invitations() {
 
       {contexts.length > 0 ? (
         <section className={cardClassName}>
-          <InviteForm contexts={contexts} />
+          <InviteForm contexts={contexts} initial={initial} />
         </section>
       ) : (
         <section className={`${cardClassName} text-sm text-muted`}>
