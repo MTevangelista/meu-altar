@@ -39,15 +39,6 @@ export type InvitationRole = keyof typeof INVITATION_ROLE_LABELS;
 export type AltarServerRole = keyof typeof ALTAR_SERVER_ROLE_LABELS;
 export type Shift = keyof typeof SHIFT_LABELS;
 
-export const REQUEST_STATUS_LABELS = {
-  PENDING: 'Aguardando',
-  APPROVED: 'Aprovado',
-  REJECTED: 'Recusado',
-  CANCELED: 'Cancelado',
-} as const;
-
-export type RequestStatus = keyof typeof REQUEST_STATUS_LABELS;
-
 // Estados brasileiros, na ordem do nome (RF-42).
 export const BRAZILIAN_STATES = [
   ['AC', 'Acre'], ['AL', 'Alagoas'], ['AP', 'Amapá'], ['AM', 'Amazonas'], ['BA', 'Bahia'],

@@ -94,31 +94,6 @@ describe('sign-up and Master', () => {
     assert.deepEqual(profile, { name: 'Ana Souza', email: 'ana@exemplo.com', is_master: false });
   });
 
-  test('hook rejects sign-up without invitation once a Master exists', async () => {
-    const result = await scalar(`select public.before_user_created_hook('{"user":{"email":"novo@exemplo.com"}}')`);
-    assert.equal(result.error.http_code, 403);
-  });
-
-  test('hook accepts sign-up with a valid pending invitation', async () => {
-    await db.query(
-      `insert into public.invitation (email, role, ministry, parish_id, community_id, invited_by, token_hash)
-       values ('convidado@exemplo.com', 'ALTAR_SERVER', 'ALTAR_SERVERS', $1, $2, $3, 'hash-1')`,
-      [ids.parish, ids.sjo, users.paulo],
-    );
-    const result = await scalar(`select public.before_user_created_hook('{"user":{"email":"Convidado@Exemplo.com"}}')`);
-    assert.deepEqual(result, {});
-  });
-
-  test('hook rejects an expired invitation', async () => {
-    await db.query(
-      `insert into public.invitation (email, role, ministry, parish_id, community_id, invited_by, token_hash, expires_at)
-       values ('atrasado@exemplo.com', 'ALTAR_SERVER', 'ALTAR_SERVERS', $1, $2, $3, 'hash-2', now() - interval '1 day')`,
-      [ids.parish, ids.sjo, users.paulo],
-    );
-    const result = await scalar(`select public.before_user_created_hook('{"user":{"email":"atrasado@exemplo.com"}}')`);
-    assert.equal(result.error.http_code, 403);
-  });
-
   test('a regular user cannot become Master', async () => {
     await assert.rejects(
       asUser(db, users.outsider, () => db.query(`update public.profile set is_master = true where id = $1`, [users.outsider])),
@@ -141,19 +116,13 @@ describe('sign-up and Master', () => {
 });
 
 describe('parish', () => {
-  test('code is generated as PAR-XXXXXX and cannot change', async () => {
-    const code = await scalar(`select code from public.parish where id = $1`, [ids.parish]);
-    assert.match(code, /^PAR-[2-9A-HJKMNP-Z]{6}$/);
-    await assert.rejects(
-      db.query(`update public.parish set code = 'PAR-AAAAAA' where id = $1`, [ids.parish]),
-      /não pode ser alterado/,
-    );
-  });
-
-  test('any signed-in user finds the parish by code; anonymous visitors cannot', async () => {
-    const code = await scalar(`select code from public.parish where id = $1`, [ids.parish]);
-    const found = await asUser(db, users.outsider, () => rows(`select name from public.parish where code = $1`, [code]));
-    assert.equal(found.length, 1);
+  test('a parish is visible only to its members and the Master', async () => {
+    const visibleTo = async (user) =>
+      (await asUser(db, user, () => rows(`select id from public.parish where id = $1`, [ids.parish]))).length;
+    assert.equal(await visibleTo(users.outsider), 0);
+    for (const member of [users.ana, users.paulo, users.priest, users.maria, users.davi, users.master]) {
+      assert.equal(await visibleTo(member), 1);
+    }
     await db.exec(`set role anon`);
     await assert.rejects(db.query(`select * from public.parish`), /permission denied/);
     await db.exec(`reset role`);
@@ -166,7 +135,7 @@ describe('parish', () => {
     );
   });
 
-  test('community leader cannot edit the parish; coordinator can', async () => {
+  test('community leader cannot edit the parish; coordinator and admin can', async () => {
     const asLeader = await asUser(db, users.paulo, () =>
       db.query(`update public.parish set neighborhood = 'Centro' where id = $1`, [ids.parish]),
     );
@@ -175,6 +144,10 @@ describe('parish', () => {
       db.query(`update public.parish set neighborhood = 'Centro' where id = $1`, [ids.parish]),
     );
     assert.equal(asCoordinator.affectedRows, 1);
+    const asAdmin = await asUser(db, users.priest, () =>
+      db.query(`update public.parish set neighborhood = 'Centro' where id = $1`, [ids.parish]),
+    );
+    assert.equal(asAdmin.affectedRows, 1);
   });
 });
 

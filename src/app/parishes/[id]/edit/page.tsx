@@ -25,7 +25,7 @@ type ParishRow = {
   city_ibge_code: number | null;
   neighborhood: string | null;
   deanery: string | null;
-  diocese: { id: string; name: string; reviewed: boolean } | null;
+  diocese: string | null;
 };
 
 async function EditParish({ params }: Pick<PageProps<'/parishes/[id]/edit'>, 'params'>) {
@@ -35,15 +35,15 @@ async function EditParish({ params }: Pick<PageProps<'/parishes/[id]/edit'>, 'pa
   const supabase = await createServerSupabaseClient();
   const { data } = await supabase
     .from('parish')
-    .select('name, state, city, city_ibge_code, neighborhood, deanery, diocese:diocese_id (id, name, reviewed)')
+    .select('name, state, city, city_ibge_code, neighborhood, diocese, deanery')
     .eq('id', id)
     .maybeSingle();
-  const parish = data as unknown as ParishRow | null;
+  const parish = data as ParishRow | null;
   if (!parish) notFound();
 
   const canEdit =
     session.isMaster ||
-    session.memberships.some((membership) => membership.parish.id === id && membership.role === 'COORDINATOR');
+    session.memberships.some((membership) => membership.parish.id === id && membership.role !== 'COMMUNITY_LEADER');
 
   return (
     <>
@@ -56,14 +56,12 @@ async function EditParish({ params }: Pick<PageProps<'/parishes/[id]/edit'>, 'pa
             name: parish.name,
             location: { state: parish.state, city: parish.city, cityCode: parish.city_ibge_code },
             neighborhood: parish.neighborhood ?? '',
-            diocese: parish.diocese
-              ? { id: parish.diocese.id, name: parish.diocese.name, manual: false }
-              : { id: null, name: '', manual: false },
+            diocese: parish.diocese ?? '',
             deanery: parish.deanery ?? '',
           }}
         />
       ) : (
-        <section className={`${cardClassName} text-sm text-muted`}>Só a coordenação da paróquia edita os dados dela.</section>
+        <section className={`${cardClassName} text-sm text-muted`}>Só quem administra ou coordena a paróquia edita os dados dela.</section>
       )}
     </>
   );

@@ -4,75 +4,102 @@ import type { Session } from '@/lib/data/session';
 import { MINISTRY_LABELS, type InvitationRole, type Ministry } from '@/lib/labels';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 
-// De onde a pessoa pode convidar: cada vínculo de coordenação ou liderança, e a área do Master.
+// De onde a pessoa pode convidar: cada paróquia que administra e cada vínculo de coordenação ou liderança.
 // A interface só mostra as opções; quem confere a permissão é a RPC create_invitation.
 export type InviteContext = {
   key: string;
   label: string;
-  // null = o Master escolhe a pastoral
+  // null = quem convida escolhe a pastoral
   ministry: Ministry | null;
-  parishId: string | null;
+  // Pastoral já marcada quando quem convida escolhe (a que o Admin também coordena)
+  suggestedMinistry?: Ministry;
+  parishId: string;
   roles: InvitationRole[];
   communities: CommunityOption[];
 };
 
-export async function getInviteContexts(session: Session): Promise<InviteContext[]> {
-  const contexts: InviteContext[] = [];
-  const coordinatorParishes = session.memberships
-    .filter((membership) => membership.role === 'COORDINATOR')
-    .map((membership) => membership.parish.id);
+// Contexto de uma paróquia inteira, usado nos links da página dela.
+export const parishContextKey = (parishId: string) => `parish-${parishId}`;
 
+export async function getInviteContexts(session: Session, requestedKey?: string): Promise<InviteContext[]> {
+  const contexts: InviteContext[] = [];
+  const adminParishes = new Set(
+    session.memberships.filter((membership) => membership.role === 'PARISH_ADMIN').map((membership) => membership.parish.id),
+  );
+  const managedParishes = [
+    ...new Set(
+      session.memberships
+        .filter((membership) => membership.role !== 'COMMUNITY_LEADER')
+        .map((membership) => membership.parish.id),
+    ),
+  ];
+
+  const supabase = await createServerSupabaseClient();
   let communities: (CommunityOption & { parish_id: string })[] = [];
-  if (coordinatorParishes.length > 0) {
-    const supabase = await createServerSupabaseClient();
+  if (managedParishes.length > 0) {
     const { data } = await supabase
       .from('community')
       .select('id, name, abbreviation, parish_id')
-      .in('parish_id', coordinatorParishes)
+      .in('parish_id', managedParishes)
       .eq('active', true)
       .order('is_main_church', { ascending: false })
       .order('name');
     communities = data ?? [];
   }
+  const communitiesOf = (parishId: string): CommunityOption[] =>
+    communities
+      .filter((community) => community.parish_id === parishId)
+      .map(({ id, name, abbreviation }) => ({ id, name, abbreviation }));
 
-  for (const membership of session.memberships) {
-    if (!membership.ministry) continue;
-    const label = `${MINISTRY_LABELS[membership.ministry]} · ${membership.parish.name}`;
-    if (membership.role === 'COORDINATOR') {
+  for (const { id, role, ministry, parish, community } of session.memberships) {
+    if (role === 'PARISH_ADMIN') {
+      const own = session.memberships.find((item) => item.parish.id === parish.id && item.role === 'COORDINATOR');
       contexts.push({
-        key: membership.id,
-        label,
-        ministry: membership.ministry,
-        parishId: membership.parish.id,
-        roles: ['ALTAR_SERVER', 'COMMUNITY_LEADER', 'COORDINATOR'],
-        communities: communities
-          .filter((community) => community.parish_id === membership.parish.id)
-          .map(({ id, name, abbreviation }) => ({ id, name, abbreviation })),
+        key: parishContextKey(parish.id),
+        label: parish.name,
+        ministry: null,
+        suggestedMinistry: own?.ministry ?? undefined,
+        parishId: parish.id,
+        roles: ['ALTAR_SERVER', 'COMMUNITY_LEADER', 'COORDINATOR', 'PARISH_ADMIN'],
+        communities: communitiesOf(parish.id),
       });
-    } else if (membership.role === 'COMMUNITY_LEADER' && membership.community) {
+      continue;
+    }
+    // O Admin já convida para tudo: os outros vínculos dele na paróquia não acrescentam nada.
+    if (!ministry || adminParishes.has(parish.id)) continue;
+    const label = `${MINISTRY_LABELS[ministry]} · ${parish.name}`;
+    if (role === 'COORDINATOR') {
       contexts.push({
-        key: membership.id,
-        label: `${label} · ${membership.community.abbreviation}`,
-        ministry: membership.ministry,
-        parishId: membership.parish.id,
+        key: id,
+        label,
+        ministry,
+        parishId: parish.id,
+        roles: ['ALTAR_SERVER', 'COMMUNITY_LEADER', 'COORDINATOR'],
+        communities: communitiesOf(parish.id),
+      });
+    } else if (community) {
+      contexts.push({
+        key: id,
+        label: `${label} · ${community.abbreviation}`,
+        ministry,
+        parishId: parish.id,
         roles: ['ALTAR_SERVER'],
-        communities: [membership.community],
+        communities: [community],
       });
     }
   }
 
-  if (session.isMaster) {
-    contexts.push({ key: 'master', label: 'Master · coordenadores sem paróquia', ministry: null, parishId: null, roles: ['COORDINATOR'], communities: [] });
-    // Por paróquia: indicar coordenador para pastoral sem coordenação (RF-14) e criar Admins (RF-12).
-    const supabase = await createServerSupabaseClient();
-    const { data } = await supabase.from('parish').select('id, name').eq('active', true).order('name');
-    for (const parish of data ?? []) {
-      contexts.push({
-        key: `parish-${parish.id}`,
-        label: `Master · ${parish.name}`,
+  // Suporte: o Master convida um Admin para a paróquia que abriu (RF-12).
+  const supportParishId = requestedKey?.match(/^parish-([0-9a-f-]{36})$/)?.[1];
+  if (session.isMaster && supportParishId && !adminParishes.has(supportParishId)) {
+    const { data: parish } = await supabase.from('parish').select('id, name').eq('id', supportParishId).maybeSingle();
+    if (parish) {
+      contexts.unshift({
+        key: parishContextKey(parish.id),
+        label: `Suporte · convidar Admin para ${parish.name}`,
         ministry: null,
         parishId: parish.id,
-        roles: ['COORDINATOR', 'PARISH_ADMIN'],
+        roles: ['PARISH_ADMIN'],
         communities: [],
       });
     }

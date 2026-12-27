@@ -30,14 +30,13 @@ Aplicação web mobile-first para gerenciar os Servidores do Altar (Coroinhas e 
    ```
 
 3. No painel do Supabase:
-   - **Authentication → Hooks → Before User Created**: escolha a função `public.before_user_created_hook`. Ela só deixa criar conta quem tem convite (enquanto não existe Master, o cadastro fica livre para a instalação).
    - **Authentication → Sign In / Providers → Google**: ative e cole o Client ID e o Secret do Google Cloud.
    - **Authentication → URL Configuration**: em *Site URL* coloque o endereço do site e, em *Redirect URLs*, `http://localhost:3000/auth/callback**` e `https://<seu-dominio>/auth/callback**` (o `**` aceita o `?next=` que leva a pessoa de volta ao convite).
-   - **Authentication → Sign In / Providers → Email**: deixe *Confirm email* ligado. Assim ninguém cria a conta de um e-mail convidado sem ter acesso a ele.
+   - **Authentication → Sign In / Providers → Email**: deixe *Confirm email* ligado. **É obrigatório:** o cadastro é aberto e quem entra vê os convites enviados para o seu e-mail; sem a confirmação, qualquer pessoa poderia usar o e-mail de outra e aceitar o convite dela.
 
 4. Copie `.env.example` para `.env.local` e preencha com a URL e a chave publicável do projeto. Para os convites saírem por e-mail, crie uma conta no [Resend](https://resend.com) (plano gratuito), verifique o domínio do remetente e preencha `RESEND_API_KEY` e `EMAIL_FROM`. Sem isso, a tela de convites mostra o link para copiar e mandar pelo WhatsApp.
 
-5. Crie a conta Master: cadastre-se uma vez no site (ou em *Authentication → Users → Add user*) e rode no SQL Editor:
+5. (Opcional) Crie a conta Master, de suporte da plataforma: cadastre-se no site e rode no SQL Editor:
 
    ```sql
    select public.set_master('seu-email@exemplo.com');
@@ -49,23 +48,21 @@ Aplicação web mobile-first para gerenciar os Servidores do Altar (Coroinhas e 
    npm run dev
    ```
 
-## Convites e cadastro
+## Contas e paróquias
 
-- **Convites** (`/invitations`): o Master convida coordenadores; a coordenação convida coordenadores, lideranças e servidores da pastoral; a liderança convida servidores da sua comunidade. O convite vale 7 dias, é de uso único e só funciona com o e-mail convidado. Reenviar gera um link novo e invalida o anterior.
-- **Link do convite** (`/invite/<token>`): a pessoa cria a conta (senha ou Google) ou entra, se o e-mail já tem conta. Coordenação e liderança confirmam os dados e ganham o vínculo; coordenador convidado pelo Master fica sem paróquia até cadastrá-la ou entrar numa que já existe.
+- **Criar conta** (`/sign-up`): aberto a qualquer pessoa, com e-mail e senha ou Google. Na primeira entrada ela escolhe **Criar minha paróquia** ou **Fui convidado**.
+- **Criar paróquia** (`/parishes/new`): nome, estado e cidade (lista do IBGE), a Matriz e as outras comunidades com sigla; bairro, diocese e forania são opcionais. Quem cria vira **Admin de Paróquia** na hora, sem aprovação, e pode também coordenar uma pastoral. Nomes podem se repetir: cada paróquia é uma organização separada, e uma não vê os dados da outra.
+- **Página da paróquia** (`/parishes/<id>`): dados, comunidades (adicionar, editar, desativar; a Matriz não sai), equipe (convidar, remover) e pastorais sem coordenação. Qualquer um pode sair, menos o último Admin.
+- **Suporte** (`/master`): o Master vê a lista de paróquias e, se pedirem ajuda, convida um Admin ou corrige os dados. Não aprova nada e não vê os cadastros dos servidores.
+- As regras ficam nas RPCs de `supabase/migrations/*_parishes.sql`.
+
+## Convites e cadastro de servidores
+
+- **Convites** (`/invitations`): o Admin convida para qualquer papel e pastoral, inclusive outros Admins; a coordenação convida coordenadores, lideranças e servidores da pastoral; a liderança convida servidores da sua comunidade. O convite vale 7 dias, é de uso único e só funciona com o e-mail convidado. Reenviar gera um link novo e invalida o anterior.
+- **Link do convite** (`/invite/<token>`): a pessoa cria a conta ou entra, confirma os dados e ganha o vínculo. Quem se cadastrou sem abrir o link encontra o convite no início e em **Fui convidado** (`/invitations/received`).
 - **Cadastro do servidor** (`/invite/<token>/altar-server`): em 3 passos, o responsável (ou o próprio servidor, se for maior de idade) informa os dados, o nome na escala (conferido enquanto digita), onde e quando pode servir e, para menores, a autorização do responsável.
 - **Servidores** (`/altar-servers`): a equipe vê os cadastros, com os novos na lista "Aguardando habilidades".
 - As regras ficam nas RPCs de `supabase/migrations/*_invitations.sql`; o banco guarda só o hash do token.
-
-## Paróquias
-
-- **Cadastrar** (`/parishes/new`): o coordenador convidado pelo Master informa nome, estado e cidade (lista do IBGE), bairro, diocese (da lista ou digitada à mão, revisada depois pelo Master), forania, a Matriz e as outras comunidades com sigla. Antes de salvar, o sistema mostra paróquias parecidas na mesma cidade. Quem cadastra vira coordenador "Principal" e recebe o código `PAR-XXXXXX`.
-- **Entrar pelo código** (`/parishes/join?code=PAR-XXXXXX`): coordenador sem paróquia pede entrada; qualquer coordenador da paróquia (ou o Master) aprova em `/approvals`.
-- **Sair e pedir autorização** (`/parishes/request`): quem sai da coordenação fica sem paróquia; para cadastrar uma paróquia nova, precisa que o Master autorize. Cada convite ou autorização vale para um cadastro só.
-- **Página da paróquia** (`/parishes/<id>`): código para compartilhar (link e WhatsApp), dados, comunidades (adicionar, editar, desativar; a Matriz não sai) e o botão de sair.
-- **Área do Master** (`/master`): resumo, pedidos de nova paróquia, dioceses digitadas (`/master/dioceses`), pastorais sem coordenação e a lista de paróquias. Para indicar coordenador ou criar Admin de Paróquia, os convites do Master têm uma opção por paróquia.
-- As regras ficam nas RPCs de `supabase/migrations/*_parishes.sql`.
-- A lista de dioceses ainda está vazia: até importá-la (Q23), toda diocese é digitada e passa pela revisão do Master.
 
 ## Testes e verificações
 

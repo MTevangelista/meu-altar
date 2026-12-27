@@ -58,28 +58,6 @@ begin
 end;
 $$;
 
--- Código curto e legível da paróquia (RF-41): PAR- + 6 caracteres sem 0/O/1/I/L.
-create or replace function public.generate_parish_code()
-returns text
-language plpgsql
-volatile
-set search_path = ''
-as $$
-declare
-  alphabet constant text := '23456789ABCDEFGHJKMNPQRSTUVWXYZ';
-  v_code text;
-begin
-  loop
-    v_code := 'PAR-';
-    for i in 1..6 loop
-      v_code := v_code || substr(alphabet, 1 + floor(random() * length(alphabet))::int, 1);
-    end loop;
-    exit when not exists (select 1 from public.parish p where p.code = v_code);
-  end loop;
-  return v_code;
-end;
-$$;
-
 -- ---------------------------------------------------------------------------
 -- Pessoas
 -- ---------------------------------------------------------------------------
@@ -104,27 +82,16 @@ create trigger profile_touch_updated_at before update on public.profile
 -- Paróquias e comunidades
 -- ---------------------------------------------------------------------------
 
-create table public.diocese (
-  id uuid primary key default gen_random_uuid(),
-  name text not null,
-  region text,
-  state char(2),
-  -- false = digitada manualmente, aguardando revisão do Master (RF-43)
-  reviewed boolean not null default true,
-  created_by uuid references public.profile (id),
-  created_at timestamptz not null default now()
-);
-create unique index diocese_name_idx on public.diocese (public.normalize_name(name));
-
+-- A paróquia é a organização: um espaço isolado, criado por qualquer pessoa com conta (RF-40).
+-- Nomes repetidos são permitidos, porque uma paróquia não tem relação com a outra.
 create table public.parish (
   id uuid primary key default gen_random_uuid(),
-  code text not null unique default public.generate_parish_code(),
   name text not null check (length(trim(name)) > 0),
   state char(2) not null,
   city text not null,
   city_ibge_code integer,
   neighborhood text,
-  diocese_id uuid references public.diocese (id),
+  diocese text,
   deanery text,
   logo_path text,
   roster_reminder_day smallint not null default 20 check (roster_reminder_day between 1 and 28),
@@ -133,25 +100,8 @@ create table public.parish (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
-create index parish_search_idx on public.parish (state, public.normalize_name(city));
 create trigger parish_touch_updated_at before update on public.parish
   for each row execute function public.touch_updated_at();
-
--- O código nunca muda (RN-06).
-create or replace function public.prevent_parish_code_change()
-returns trigger
-language plpgsql
-set search_path = ''
-as $$
-begin
-  if new.code is distinct from old.code then
-    raise exception 'O código da paróquia não pode ser alterado.';
-  end if;
-  return new;
-end;
-$$;
-create trigger parish_code_immutable before update on public.parish
-  for each row execute function public.prevent_parish_code_change();
 
 create table public.community (
   id uuid primary key default gen_random_uuid(),
@@ -169,14 +119,14 @@ create table public.community (
 create unique index community_one_main_church_idx on public.community (parish_id) where is_main_church;
 
 -- ---------------------------------------------------------------------------
--- Vínculos, convites e pedidos
+-- Vínculos e convites
 -- ---------------------------------------------------------------------------
 
 create table public.membership (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references public.profile (id),
   role public.membership_role not null,
-  -- Admin de Paróquia vê todas as pastorais, então não tem pastoral.
+  -- Admin de Paróquia cuida de todas as pastorais, então não tem pastoral.
   ministry public.ministry,
   parish_id uuid not null references public.parish (id),
   community_id uuid references public.community (id),
@@ -192,8 +142,8 @@ create table public.membership (
 );
 create index membership_user_idx on public.membership (user_id) where status = 'ACTIVE';
 create index membership_parish_idx on public.membership (parish_id, ministry) where status = 'ACTIVE';
--- RN-02: no máximo uma paróquia ativa por coordenador e pastoral.
-create unique index membership_one_coordinator_idx on public.membership (user_id, ministry)
+-- As paróquias são independentes: a pessoa pode coordenar a mesma pastoral em mais de uma (RN-02).
+create unique index membership_one_coordinator_idx on public.membership (user_id, parish_id, ministry)
   where status = 'ACTIVE' and role = 'COORDINATOR';
 create unique index membership_one_leader_idx on public.membership (user_id, community_id, ministry)
   where status = 'ACTIVE' and role = 'COMMUNITY_LEADER';
@@ -205,8 +155,7 @@ create table public.invitation (
   email text not null check (email = lower(trim(email))),
   role public.invitation_role not null,
   ministry public.ministry,
-  -- Coordenador convidado pelo Master ainda não tem paróquia (RF-20).
-  parish_id uuid references public.parish (id),
+  parish_id uuid not null references public.parish (id),
   community_id uuid references public.community (id),
   invited_by uuid not null references public.profile (id),
   -- Só o hash do token fica no banco (RNF-04).
@@ -217,40 +166,9 @@ create table public.invitation (
   accepted_at timestamptz,
   created_at timestamptz not null default now(),
   check ((role = 'PARISH_ADMIN') = (ministry is null)),
-  check (role = 'COORDINATOR' or parish_id is not null),
   check (role not in ('COMMUNITY_LEADER', 'ALTAR_SERVER') or community_id is not null)
 );
 create index invitation_email_idx on public.invitation (email) where status = 'PENDING';
-
-create table public.join_request (
-  id uuid primary key default gen_random_uuid(),
-  user_id uuid not null references public.profile (id),
-  parish_id uuid not null references public.parish (id),
-  ministry public.ministry not null,
-  role public.membership_role not null default 'COORDINATOR' check (role = 'COORDINATOR'),
-  status public.request_status not null default 'PENDING',
-  decided_by uuid references public.profile (id),
-  decided_at timestamptz,
-  created_at timestamptz not null default now()
-);
-create unique index join_request_pending_idx on public.join_request (user_id, parish_id, ministry)
-  where status = 'PENDING';
-
-create table public.new_parish_request (
-  id uuid primary key default gen_random_uuid(),
-  user_id uuid not null references public.profile (id),
-  ministry public.ministry not null,
-  parish_name text not null,
-  state char(2),
-  city text,
-  message text,
-  status public.request_status not null default 'PENDING',
-  decided_by uuid references public.profile (id),
-  decided_at timestamptz,
-  -- Preenchido quando o coordenador usa a autorização para cadastrar.
-  parish_id uuid references public.parish (id),
-  created_at timestamptz not null default now()
-);
 
 -- ---------------------------------------------------------------------------
 -- Habilidades (funções)

@@ -3,7 +3,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL } from './env';
 
 // Rotas abertas a quem não fez login.
-const PUBLIC_ROUTES = ['/login', '/auth', '/invite'];
+const PUBLIC_ROUTES = ['/login', '/sign-up', '/auth', '/invite'];
 
 function isPublicRoute(pathname: string) {
   return PUBLIC_ROUTES.some((route) => pathname === route || pathname.startsWith(`${route}/`));
@@ -43,7 +43,6 @@ export async function updateSession(request: NextRequest) {
     url.pathname = '/login';
     url.search = '';
     if (request.nextUrl.pathname !== '/') {
-      // Mantém a query (ex.: o código no link de entrada na paróquia).
       url.searchParams.set('next', request.nextUrl.pathname + request.nextUrl.search);
     }
     return NextResponse.redirect(url);

@@ -39,30 +39,18 @@ returns boolean
 language sql stable security definer set search_path = ''
 as $$
   select case p_role
-    -- Master convida coordenadores (com ou sem paróquia); coordenador convida colegas da mesma pastoral.
-    when 'COORDINATOR' then
-      public.current_user_is_master()
-      or (p_parish is not null and public.has_membership(p_parish, 'COORDINATOR', p_ministry))
-    -- Só o Master cria Admins de Paróquia (RF-12).
-    when 'PARISH_ADMIN' then public.current_user_is_master() and p_parish is not null
-    when 'COMMUNITY_LEADER' then public.has_membership(p_parish, 'COORDINATOR', p_ministry)
-    -- Coordenação da pastoral ou liderança da comunidade.
+    -- Admin convida outros Admins; o Master também, para dar suporte a quem perdeu o acesso (RF-12).
+    when 'PARISH_ADMIN' then
+      public.has_membership(p_parish, 'PARISH_ADMIN') or public.current_user_is_master()
+    -- Admin (qualquer pastoral) ou coordenação da mesma pastoral.
+    when 'COORDINATOR' then public.manages_ministry(p_parish, p_ministry)
+    when 'COMMUNITY_LEADER' then public.manages_ministry(p_parish, p_ministry)
+    -- Os de cima ou a liderança da comunidade.
     when 'ALTAR_SERVER' then
-      public.has_membership(p_parish, 'COORDINATOR', p_ministry)
+      public.manages_ministry(p_parish, p_ministry)
       or public.has_membership(p_parish, 'COMMUNITY_LEADER', p_ministry, p_community)
   end;
 $$;
-
--- Quem convidou, coordenação da paróquia e o próprio convidado (depois de aceitar) veem o convite.
-drop policy invitation_select on public.invitation;
-create policy invitation_select on public.invitation for select to authenticated
-  using (
-    invited_by = (select auth.uid())
-    or accepted_by = (select auth.uid())
-    or public.current_user_is_master()
-    or (parish_id is not null and public.coordinates_parish(parish_id))
-    or (community_id is not null and ministry is not null and public.manages_community(community_id, ministry))
-  );
 
 -- ---------------------------------------------------------------------------
 -- Criar, reenviar e cancelar
@@ -73,7 +61,7 @@ create or replace function public.create_invitation(
   p_email text,
   p_role public.invitation_role,
   p_ministry public.ministry,
-  p_parish_id uuid default null,
+  p_parish_id uuid,
   p_community_id uuid default null
 )
 returns table (id uuid, token text)
@@ -145,13 +133,13 @@ begin
 end;
 $$;
 
--- Quem convidou ou quem ainda pode convidar para aquele papel gerencia o convite.
+-- Gerencia o convite quem ainda pode convidar para aquele papel. Ter enviado não basta:
+-- quem saiu da equipe não reenvia convites antigos.
 create or replace function public.can_manage_invitation(p_invitation public.invitation)
 returns boolean
 language sql stable security definer set search_path = ''
 as $$
-  select p_invitation.invited_by = auth.uid()
-      or public.can_invite(p_invitation.role, p_invitation.ministry, p_invitation.parish_id, p_invitation.community_id);
+  select public.can_invite(p_invitation.role, p_invitation.ministry, p_invitation.parish_id, p_invitation.community_id);
 $$;
 
 -- Reenviar (pendente) ou enviar de novo (expirado): troca o token e renova o prazo (RF-06).
@@ -222,6 +210,8 @@ returns table (
   inviter_name text,
   parish_id uuid,
   parish_name text,
+  parish_city text,
+  parish_state text,
   community_id uuid,
   community_name text,
   community_abbreviation text,
@@ -248,6 +238,8 @@ as $$
     inviter.name,
     p.id,
     p.name,
+    p.city,
+    p.state::text,
     c.id,
     c.name,
     c.abbreviation,
@@ -260,7 +252,7 @@ as $$
     ) end
   from public.invitation i
   join public.profile inviter on inviter.id = i.invited_by
-  left join public.parish p on p.id = i.parish_id
+  join public.parish p on p.id = i.parish_id
   left join public.community c on c.id = i.community_id
   where i.token_hash = public.hash_invitation_token(p_token);
 $$;
@@ -299,7 +291,7 @@ $$;
 revoke execute on function public.claim_invitation(text) from public, anon, authenticated;
 
 -- Aceita convite de Admin, coordenação ou liderança: cria o vínculo (RF-08: conta existente só ganha vínculo).
--- Coordenador convidado pelo Master sem paróquia fica sem vínculo até cadastrar ou entrar numa paróquia (RF-20).
+-- O primeiro coordenador da pastoral na paróquia fica com o título "Principal" (RF-28).
 create or replace function public.accept_invitation(p_token text)
 returns uuid
 language plpgsql
@@ -314,28 +306,26 @@ begin
     raise exception 'Convite de servidor: preencha o cadastro do servidor.';
   end if;
 
-  if v_invitation.parish_id is not null then
-    if v_invitation.role = 'COORDINATOR' and exists (
-      select 1 from public.membership m
-      where m.user_id = auth.uid() and m.status = 'ACTIVE' and m.role = 'COORDINATOR'
-        and m.ministry = v_invitation.ministry and m.parish_id <> v_invitation.parish_id
-    ) then
-      raise exception 'Você já coordena essa pastoral em outra paróquia. Saia dela antes de aceitar.';
-    end if;
+  select m.id into v_membership_id from public.membership m
+  where m.user_id = auth.uid() and m.status = 'ACTIVE'
+    and m.role::text = v_invitation.role::text
+    and m.ministry is not distinct from v_invitation.ministry
+    and m.parish_id = v_invitation.parish_id
+    and m.community_id is not distinct from v_invitation.community_id;
 
-    select m.id into v_membership_id from public.membership m
-    where m.user_id = auth.uid() and m.status = 'ACTIVE'
-      and m.role::text = v_invitation.role::text
-      and m.ministry is not distinct from v_invitation.ministry
-      and m.parish_id = v_invitation.parish_id
-      and m.community_id is not distinct from v_invitation.community_id;
-
-    if v_membership_id is null then
-      insert into public.membership (user_id, role, ministry, parish_id, community_id, created_by)
-      values (auth.uid(), v_invitation.role::text::public.membership_role, v_invitation.ministry,
-              v_invitation.parish_id, v_invitation.community_id, v_invitation.invited_by)
-      returning id into v_membership_id;
-    end if;
+  if v_membership_id is null then
+    insert into public.membership (user_id, role, ministry, parish_id, community_id, is_lead, created_by)
+    values (
+      auth.uid(), v_invitation.role::text::public.membership_role, v_invitation.ministry,
+      v_invitation.parish_id, v_invitation.community_id,
+      v_invitation.role = 'COORDINATOR' and not exists (
+        select 1 from public.membership m
+        where m.parish_id = v_invitation.parish_id and m.ministry = v_invitation.ministry
+          and m.role = 'COORDINATOR' and m.status = 'ACTIVE'
+      ),
+      v_invitation.invited_by
+    )
+    returning id into v_membership_id;
   end if;
 
   update public.invitation
@@ -345,6 +335,57 @@ begin
   perform public.log_audit('INVITATION_ACCEPTED', 'invitation', v_invitation.id, v_invitation.parish_id,
     jsonb_build_object('membership_id', v_membership_id));
   return v_membership_id;
+end;
+$$;
+
+-- ---------------------------------------------------------------------------
+-- "Fui convidado": convites enviados para o e-mail de quem está logado (RF-04a)
+-- ---------------------------------------------------------------------------
+
+create or replace function public.my_pending_invitations()
+returns table (
+  id uuid,
+  role public.invitation_role,
+  ministry public.ministry,
+  inviter_name text,
+  parish_name text,
+  parish_city text,
+  parish_state text,
+  community_name text,
+  expires_at timestamptz
+)
+language sql stable security definer set search_path = ''
+as $$
+  select i.id, i.role, i.ministry, inviter.name, p.name, p.city, p.state::text, c.name, i.expires_at
+  from public.invitation i
+  join public.profile inviter on inviter.id = i.invited_by
+  join public.parish p on p.id = i.parish_id
+  left join public.community c on c.id = i.community_id
+  where i.email = public.current_user_email() and i.status = 'PENDING' and i.expires_at > now()
+  order by i.created_at desc;
+$$;
+
+-- Abre um convite próprio sem o link do e-mail. Como o banco só guarda o hash, gera um token novo
+-- (o link anterior deixa de funcionar), sem mudar o prazo. Só é seguro com "Confirm email" ligado no
+-- Supabase: é a confirmação que prova que a pessoa é dona do e-mail convidado.
+create or replace function public.open_my_invitation(p_invitation_id uuid)
+returns text
+language plpgsql security definer set search_path = ''
+as $$
+declare
+  v_token text := public.generate_invitation_token();
+  v_parish_id uuid;
+begin
+  update public.invitation i
+  set token_hash = public.hash_invitation_token(v_token)
+  where i.id = p_invitation_id and i.email = public.current_user_email()
+    and i.status = 'PENDING' and i.expires_at > now()
+  returning i.parish_id into v_parish_id;
+  if not found then
+    raise exception 'Convite não encontrado ou expirado.';
+  end if;
+  perform public.log_audit('INVITATION_OPENED', 'invitation', p_invitation_id, v_parish_id);
+  return v_token;
 end;
 $$;
 
@@ -505,6 +546,8 @@ revoke execute on function public.cancel_invitation(uuid) from public, anon;
 revoke execute on function public.accept_invitation(text) from public, anon;
 revoke execute on function public.find_display_name_conflict(text, text) from public, anon;
 revoke execute on function public.register_altar_server(text, jsonb) from public, anon;
+revoke execute on function public.my_pending_invitations() from public, anon;
+revoke execute on function public.open_my_invitation(uuid) from public, anon;
 revoke execute on function public.can_manage_invitation(public.invitation) from public, anon, authenticated;
 grant execute on function public.create_invitation(text, public.invitation_role, public.ministry, uuid, uuid) to authenticated;
 grant execute on function public.renew_invitation(uuid) to authenticated;
@@ -512,5 +555,7 @@ grant execute on function public.cancel_invitation(uuid) to authenticated;
 grant execute on function public.accept_invitation(text) to authenticated;
 grant execute on function public.find_display_name_conflict(text, text) to authenticated;
 grant execute on function public.register_altar_server(text, jsonb) to authenticated;
+grant execute on function public.my_pending_invitations() to authenticated;
+grant execute on function public.open_my_invitation(uuid) to authenticated;
 -- A página do convite abre antes do login.
 grant execute on function public.get_invitation(text) to anon, authenticated;

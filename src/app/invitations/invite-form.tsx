@@ -45,13 +45,13 @@ export function InviteForm({ contexts, initial = {} }: { contexts: InviteContext
       )}
 
       <input type="hidden" name="role" value={currentRole} />
-      <input type="hidden" name="parish_id" value={context.parishId ?? ''} />
+      <input type="hidden" name="parish_id" value={context.parishId} />
       {context.ministry && <input type="hidden" name="ministry" value={context.ministry} />}
 
       {context.roles.length > 1 && (
         <fieldset className="flex flex-col gap-1.5">
           <legend className="mb-1.5 text-[13px] font-semibold">Convidar como</legend>
-          <div className={`grid gap-2 ${context.roles.length === 2 ? 'grid-cols-2' : 'grid-cols-3'}`}>
+          <div className={`grid gap-2 ${context.roles.length === 3 ? 'grid-cols-3' : 'grid-cols-2'}`}>
             {context.roles.map((value) => (
               <button
                 key={value}
@@ -71,7 +71,13 @@ export function InviteForm({ contexts, initial = {} }: { contexts: InviteContext
 
       {!context.ministry && currentRole !== 'PARISH_ADMIN' && (
         <Field label="Pastoral">
-          <select name="ministry" required defaultValue={initial.ministry ?? ''} className={inputClassName}>
+          <select
+            key={`${context.key}-${role === 'COORDINATOR'}`}
+            name="ministry"
+            required
+            defaultValue={initial.ministry ?? (role === 'COORDINATOR' ? undefined : context.suggestedMinistry) ?? ''}
+            className={inputClassName}
+          >
             <option value="" disabled>
               Escolha a pastoral
             </option>

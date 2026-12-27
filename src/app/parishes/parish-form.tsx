@@ -1,25 +1,15 @@
 'use client';
 
-import Link from 'next/link';
 import { useState, useTransition } from 'react';
 import {
   ErrorAlert,
   Field,
   inputClassName,
   primaryButtonClassName,
-  secondaryButtonClassName,
-  smallButtonClassName,
 } from '@/components/ui';
 import { MINISTRY_LABELS, type Ministry } from '@/lib/labels';
-import {
-  cleanAbbreviation,
-  joinPath,
-  suggestAbbreviation,
-  type ParishPayload,
-  type SimilarParish,
-} from '@/lib/parish';
+import { cleanAbbreviation, suggestAbbreviation, type ParishPayload } from '@/lib/parish';
 import { createParish, updateParish } from './actions';
-import { DioceseField, type DioceseValue } from './diocese-field';
 import { LocationFields, type LocationValue } from './location-fields';
 
 type CommunityRow = { key: number; name: string; abbreviation: string; abbreviationEdited: boolean };
@@ -28,7 +18,7 @@ export type ParishFormInitial = {
   name: string;
   location: LocationValue;
   neighborhood: string;
-  diocese: DioceseValue;
+  diocese: string;
   deanery: string;
 };
 
@@ -36,13 +26,13 @@ const EMPTY: ParishFormInitial = {
   name: '',
   location: { state: '', city: '', cityCode: null },
   neighborhood: '',
-  diocese: { id: null, name: '', manual: false },
+  diocese: '',
   deanery: '',
 };
 
 type Props =
-  | { mode: 'create'; ministry: Ministry | null; initial?: undefined; parishId?: undefined }
-  | { mode: 'edit'; parishId: string; initial: ParishFormInitial; ministry?: undefined };
+  | { mode: 'create'; initial?: undefined; parishId?: undefined }
+  | { mode: 'edit'; parishId: string; initial: ParishFormInitial };
 
 export function ParishForm(props: Props) {
   const initial = props.initial ?? EMPTY;
@@ -51,12 +41,12 @@ export function ParishForm(props: Props) {
   const [neighborhood, setNeighborhood] = useState(initial.neighborhood);
   const [diocese, setDiocese] = useState(initial.diocese);
   const [deanery, setDeanery] = useState(initial.deanery);
+  const [ministry, setMinistry] = useState<Ministry | ''>('');
   const [communities, setCommunities] = useState<CommunityRow[]>([
     { key: 0, name: '', abbreviation: '', abbreviationEdited: false },
   ]);
   const [nextKey, setNextKey] = useState(1);
   const [error, setError] = useState<string | null>(null);
-  const [similar, setSimilar] = useState<SimilarParish[] | null>(null);
   const [isPending, startTransition] = useTransition();
 
   function updateCommunity(key: number, change: Partial<CommunityRow>) {
@@ -83,15 +73,13 @@ export function ParishForm(props: Props) {
   function buildPayload(): ParishPayload | null {
     if (!name.trim()) return fail('Informe o nome da paróquia.');
     if (!location.state || !location.city.trim()) return fail('Escolha o estado e a cidade.');
-    if (!diocese.id && !(diocese.manual && diocese.name.trim())) return fail('Escolha a diocese na lista ou digite manualmente.');
     const payload: ParishPayload = {
       name,
       state: location.state,
       city: location.city,
       city_ibge_code: location.cityCode,
       neighborhood,
-      diocese_id: diocese.id,
-      diocese_name: diocese.id ? '' : diocese.name,
+      diocese,
       deanery,
     };
     if (props.mode === 'create') {
@@ -100,84 +88,33 @@ export function ParishForm(props: Props) {
       const invalid = rows.find((row) => !row.name.trim() || !/^[A-Z]{2,4}$/.test(row.abbreviation));
       if (invalid) return fail(`Confira a comunidade "${invalid.name || 'sem nome'}": nome e sigla de 2 a 4 letras.`);
       const [main, ...others] = rows.map(({ name: communityName, abbreviation }) => ({ name: communityName, abbreviation }));
-      payload.ministry = props.ministry;
+      payload.ministry = ministry || null;
       payload.main_church = main;
       payload.communities = others;
     }
     return payload;
   }
 
-  function submit(confirmed: boolean) {
+  function submit() {
     setError(null);
     const payload = buildPayload();
     if (!payload) return;
     startTransition(async () => {
-      if (props.mode === 'edit') {
-        const result = await updateParish(props.parishId, payload);
-        if (result?.error) showError(result.error);
-        return;
-      }
-      const result = await createParish(payload, confirmed);
+      const result = props.mode === 'edit' ? await updateParish(props.parishId, payload) : await createParish(payload);
       if (result?.error) showError(result.error);
-      else if (result?.similar) {
-        setSimilar(result.similar);
-        window.scrollTo({ top: 0, behavior: 'smooth' });
-      }
     });
-  }
-
-  if (similar) {
-    return (
-      <section className="flex flex-col gap-3">
-        <h2 className="text-[17px] font-bold">Essa paróquia já está no Meu Altar?</h2>
-        <p className="text-sm leading-relaxed text-muted">
-          Encontramos paróquias parecidas em {location.city}/{location.state}. Se for uma delas, peça entrada em vez de
-          cadastrar de novo.
-        </p>
-        <ul className="rounded-xl border border-line bg-white px-3.5">
-          {similar.map((parish) => (
-            <li key={parish.id} className="flex items-center justify-between gap-3 border-b border-line-soft py-3 last:border-b-0">
-              <span className="flex min-w-0 flex-col gap-0.5">
-                <strong className="text-sm">{parish.name}</strong>
-                <span className="text-xs text-muted">
-                  {[parish.neighborhood, `${parish.city}/${parish.state}`, parish.code].filter(Boolean).join(' · ')}
-                </span>
-              </span>
-              {props.ministry && (
-                <Link href={joinPath(parish.code)} className={`${smallButtonClassName} inline-flex shrink-0 items-center`}>
-                  É esta
-                </Link>
-              )}
-            </li>
-          ))}
-        </ul>
-        {error && <ErrorAlert>{error}</ErrorAlert>}
-        <button type="button" disabled={isPending} onClick={() => submit(true)} className={primaryButtonClassName}>
-          {isPending ? 'Cadastrando…' : 'Não é nenhuma — cadastrar'}
-        </button>
-        <button type="button" disabled={isPending} onClick={() => setSimilar(null)} className={secondaryButtonClassName}>
-          Voltar e corrigir os dados
-        </button>
-      </section>
-    );
   }
 
   return (
     <form
       onSubmit={(event) => {
         event.preventDefault();
-        submit(false);
+        submit();
       }}
       className="flex flex-col gap-4"
       noValidate
     >
       {error && <ErrorAlert>{error}</ErrorAlert>}
-
-      {props.mode === 'create' && props.ministry && (
-        <p className="rounded-[10px] bg-accent-soft px-3 py-2.5 text-sm text-accent">
-          Você fica como coordenador(a) principal de <strong>{MINISTRY_LABELS[props.ministry]}</strong> nesta paróquia.
-        </p>
-      )}
 
       <Field label="Nome da paróquia">
         <input
@@ -190,21 +127,6 @@ export function ParishForm(props: Props) {
       </Field>
 
       <LocationFields value={location} onChange={setLocation} />
-
-      <Field label="Bairro">
-        <input
-          value={neighborhood}
-          onChange={(event) => setNeighborhood(event.target.value)}
-          placeholder="Bairro da matriz"
-          className={inputClassName}
-        />
-      </Field>
-
-      <DioceseField value={diocese} onChange={setDiocese} />
-
-      <Field label="Forania (opcional)">
-        <input value={deanery} onChange={(event) => setDeanery(event.target.value)} className={inputClassName} />
-      </Field>
 
       {props.mode === 'create' && (
         <section className="flex flex-col gap-2">
@@ -265,16 +187,58 @@ export function ParishForm(props: Props) {
         </section>
       )}
 
-      <div className="flex flex-col gap-2">
-        {props.mode === 'create' && (
-          <span className="text-center text-xs leading-relaxed text-muted">
-            Antes de salvar, verificamos se a paróquia já existe. Depois geramos o código para compartilhar (ex.: PAR-7K3QX9).
-          </span>
-        )}
-        <button type="submit" disabled={isPending} className={primaryButtonClassName}>
-          {isPending ? 'Salvando…' : props.mode === 'create' ? 'Cadastrar paróquia' : 'Salvar'}
-        </button>
-      </div>
+      {props.mode === 'create' && (
+        <Field label="Você coordena alguma pastoral? (opcional)">
+          <select
+            value={ministry}
+            onChange={(event) => setMinistry(event.target.value as Ministry | '')}
+            className={inputClassName}
+          >
+            <option value="">Não, só administro</option>
+            {(Object.keys(MINISTRY_LABELS) as Ministry[]).map((value) => (
+              <option key={value} value={value}>
+                {MINISTRY_LABELS[value]}
+              </option>
+            ))}
+          </select>
+        </Field>
+      )}
+
+      <details open={props.mode === 'edit'} className="rounded-xl border border-line bg-white p-3">
+        <summary className="cursor-pointer text-[13px] font-semibold text-accent">Bairro, diocese e forania (opcional)</summary>
+        <div className="mt-3 flex flex-col gap-3">
+          <Field label="Bairro">
+            <input
+              value={neighborhood}
+              onChange={(event) => setNeighborhood(event.target.value)}
+              placeholder="Bairro da matriz"
+              className={inputClassName}
+              maxLength={120}
+            />
+          </Field>
+          <Field label="Diocese">
+            <input
+              value={diocese}
+              onChange={(event) => setDiocese(event.target.value)}
+              placeholder="Ex.: Arquidiocese de Campinas"
+              className={inputClassName}
+              maxLength={120}
+            />
+          </Field>
+          <Field label="Forania">
+            <input
+              value={deanery}
+              onChange={(event) => setDeanery(event.target.value)}
+              className={inputClassName}
+              maxLength={120}
+            />
+          </Field>
+        </div>
+      </details>
+
+      <button type="submit" disabled={isPending} className={primaryButtonClassName}>
+        {isPending ? 'Salvando…' : props.mode === 'create' ? 'Criar paróquia' : 'Salvar'}
+      </button>
     </form>
   );
 }

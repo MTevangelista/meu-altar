@@ -16,7 +16,7 @@ export async function GET(request: NextRequest) {
     }
   }
 
-  // O Supabase manda o motivo quando o hook recusa o cadastro (ex.: sem convite).
+  // O Supabase manda o motivo em error_description.
   const reason = searchParams.get('error_description') ?? 'Não foi possível entrar. Tente de novo.';
   const url = new URL('/login', origin);
   url.searchParams.set('error', reason);

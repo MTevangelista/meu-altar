@@ -60,7 +60,8 @@ export function LocationFields({ value, onChange }: { value: LocationValue; onCh
           />
         ) : (
           <select
-            value={value.cityCode ?? ''}
+            // Enquanto a lista carrega, mostra a cidade já salva pela primeira opção.
+            value={(cities && value.cityCode) || ''}
             disabled={!value.state || loading}
             onChange={(event) => {
               const city = cities?.find((item) => item.code === Number(event.target.value));
@@ -70,7 +71,7 @@ export function LocationFields({ value, onChange }: { value: LocationValue; onCh
             required
           >
             <option value="" disabled>
-              {loading ? 'Carregando…' : value.city || 'Selecione a cidade'}
+              {value.city || (loading ? 'Carregando…' : 'Selecione a cidade')}
             </option>
             {cities?.map((city) => (
               <option key={city.code} value={city.code}>

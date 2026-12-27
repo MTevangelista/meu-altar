@@ -17,7 +17,7 @@ async function rows(sql, params = []) {
   return (await db.query(sql, params)).rows;
 }
 
-async function invite(userId, email, role, ministry, parishId = null, communityId = null) {
+async function invite(userId, email, role, ministry, parishId, communityId = null) {
   return asUser(db, userId, async () => {
     const { rows: result } = await db.query(`select * from public.create_invitation($1, $2, $3, $4, $5)`, [
       email, role, ministry, parishId, communityId,
@@ -25,9 +25,6 @@ async function invite(userId, email, role, ministry, parishId = null, communityI
     return result[0];
   });
 }
-
-const hookAllows = async (email) =>
-  (await scalar(`select public.before_user_created_hook($1)`, [JSON.stringify({ user: { email } })])).error === undefined;
 
 function minorData(overrides = {}) {
   return {
@@ -51,6 +48,7 @@ before(async () => {
   await db.query(`select public.set_master('master@exemplo.com')`);
   users.ana = await createUser(db, 'ana@exemplo.com', 'Ana Souza');
   users.paulo = await createUser(db, 'paulo@exemplo.com', 'Paulo Mendes');
+  users.helena = await createUser(db, 'helena@exemplo.com', 'Helena Prado');
 
   ids.parish = await scalar(
     `insert into public.parish (name, state, city, created_by) values ('Paróquia N. Sra. de Fátima', 'SP', 'Campinas', $1) returning id`,
@@ -80,18 +78,18 @@ before(async () => {
   await db.query(
     `insert into public.membership (user_id, role, ministry, parish_id, community_id, is_lead) values
        ($1, 'COORDINATOR', 'ALTAR_SERVERS', $3, null, true),
-       ($2, 'COMMUNITY_LEADER', 'ALTAR_SERVERS', $3, $4, false)`,
-    [users.ana, users.paulo, ids.parish, ids.sjo],
+       ($2, 'COMMUNITY_LEADER', 'ALTAR_SERVERS', $3, $4, false),
+       ($5, 'PARISH_ADMIN', null, $3, null, false)`,
+    [users.ana, users.paulo, ids.parish, ids.sjo, users.helena],
   );
 });
 
 describe('creating invitations', () => {
-  test('Master invites a coordinator without a parish; only the hash of the token is stored', async () => {
-    const created = await invite(users.master, ' Bia@Exemplo.com ', 'COORDINATOR', 'LECTORS');
+  test('the admin invites a coordinator of any ministry; only the hash of the token is stored', async () => {
+    const created = await invite(users.helena, ' Bia@Exemplo.com ', 'COORDINATOR', 'LECTORS', ids.parish);
     assert.match(created.token, /^[0-9a-f]{64}$/);
-    const stored = await rows(`select email, token_hash, parish_id from public.invitation where id = $1`, [created.id]);
+    const stored = await rows(`select email, token_hash from public.invitation where id = $1`, [created.id]);
     assert.equal(stored[0].email, 'bia@exemplo.com');
-    assert.equal(stored[0].parish_id, null);
     assert.notEqual(stored[0].token_hash, created.token);
     ids.biaToken = created.token;
   });
@@ -121,10 +119,18 @@ describe('creating invitations', () => {
     );
   });
 
-  test('only the Master invites a Parish Admin', async () => {
-    await assert.rejects(invite(users.ana, 'padre@exemplo.com', 'PARISH_ADMIN', null, ids.parish), /não pode convidar/);
-    const created = await invite(users.master, 'padre@exemplo.com', 'PARISH_ADMIN', null, ids.parish);
-    assert.ok(created.id);
+  test('admins invite leaders, altar servers and other admins, but only in their own parish', async () => {
+    assert.ok((await invite(users.helena, 'lider@exemplo.com', 'COMMUNITY_LEADER', 'MINISTERS', ids.parish, ids.nsf)).id);
+    assert.ok((await invite(users.helena, 'leitor@exemplo.com', 'ALTAR_SERVER', 'LECTORS', ids.parish, ids.sma)).id);
+    assert.ok((await invite(users.helena, 'padre@exemplo.com', 'PARISH_ADMIN', null, ids.parish)).id);
+    await assert.rejects(invite(users.helena, 'x@exemplo.com', 'PARISH_ADMIN', null, ids.otherParish), /não pode convidar/);
+    await assert.rejects(invite(users.helena, 'x@exemplo.com', 'COORDINATOR', 'LECTORS', ids.otherParish), /não pode convidar/);
+  });
+
+  test('coordinators do not invite admins; the Master only invites admins, as support', async () => {
+    await assert.rejects(invite(users.ana, 'y@exemplo.com', 'PARISH_ADMIN', null, ids.parish), /não pode convidar/);
+    await assert.rejects(invite(users.master, 'y@exemplo.com', 'COORDINATOR', 'LECTORS', ids.parish), /não pode convidar/);
+    assert.ok((await invite(users.master, 'suporte@exemplo.com', 'PARISH_ADMIN', null, ids.otherParish)).id);
   });
 
   test('a second pending invitation for the same email and role is rejected', async () => {
@@ -164,6 +170,7 @@ describe('opening and accepting', () => {
       assert.equal(found[0].state, 'PENDING');
       assert.equal(found[0].inviter_name, 'Paulo Mendes');
       assert.equal(found[0].community_abbreviation, 'SJO');
+      assert.deepEqual([found[0].parish_city, found[0].parish_state], ['Campinas', 'SP']);
       assert.equal(found[0].has_account, false);
       assert.deepEqual(found[0].communities.map((c) => c.abbreviation), ['NSF', 'SJO', 'SMA']);
       assert.equal((await db.query(`select * from public.get_invitation('nada')`)).rows.length, 0);
@@ -177,7 +184,7 @@ describe('opening and accepting', () => {
     try {
       await assert.rejects(db.query(`select public.accept_invitation($1)`, [ids.biaToken]), /permission denied/);
       await assert.rejects(
-        db.query(`select * from public.create_invitation('z@exemplo.com', 'COORDINATOR', 'LECTORS')`),
+        db.query(`select * from public.create_invitation('z@exemplo.com', 'COORDINATOR', 'LECTORS', $1)`, [ids.parish]),
         /permission denied/,
       );
     } finally {
@@ -185,15 +192,15 @@ describe('opening and accepting', () => {
     }
   });
 
-  test('coordinator without a parish accepts: no membership yet, the invitation stays visible to them', async () => {
-    assert.ok(await hookAllows('bia@exemplo.com'));
+  test('the first coordinator of a ministry becomes lead; the next one does not', async () => {
     users.bia = await createUser(db, 'bia@exemplo.com', 'Bia Lima');
-    const membershipId = await asUser(db, users.bia, () => scalar(`select public.accept_invitation($1)`, [ids.biaToken]));
-    assert.equal(membershipId, null);
-    const visible = await asUser(db, users.bia, () =>
-      rows(`select role, ministry, status from public.invitation where accepted_by = $1`, [users.bia]),
-    );
-    assert.deepEqual(visible, [{ role: 'COORDINATOR', ministry: 'LECTORS', status: 'ACCEPTED' }]);
+    const first = await asUser(db, users.bia, () => scalar(`select public.accept_invitation($1)`, [ids.biaToken]));
+    const created = await invite(users.bia, 'caio@exemplo.com', 'COORDINATOR', 'LECTORS', ids.parish);
+    users.caio = await createUser(db, 'caio@exemplo.com', 'Caio Reis');
+    const second = await asUser(db, users.caio, () => scalar(`select public.accept_invitation($1)`, [created.token]));
+    const leads = await rows(`select id, is_lead, created_by from public.membership where id in ($1, $2)`, [first, second]);
+    assert.deepEqual(leads.find((row) => row.id === first), { id: first, is_lead: true, created_by: users.helena });
+    assert.deepEqual(leads.find((row) => row.id === second), { id: second, is_lead: false, created_by: users.bia });
   });
 
   test('an invitation is used only once', async () => {
@@ -229,17 +236,15 @@ describe('opening and accepting', () => {
     assert.equal(count, 2);
   });
 
-  test('expired invitation: cannot be accepted, the hook refuses sign-up, and resending issues a new link', async () => {
+  test('expired invitation: cannot be accepted, and resending issues a new link', async () => {
     const created = await invite(users.ana, 'lia@exemplo.com', 'COMMUNITY_LEADER', 'ALTAR_SERVERS', ids.parish, ids.nsf);
     await db.query(`update public.invitation set expires_at = now() - interval '1 day' where id = $1`, [created.id]);
-    assert.equal(await hookAllows('lia@exemplo.com'), false);
     assert.equal((await rows(`select state from public.get_invitation($1)`, [created.token]))[0].state, 'EXPIRED');
 
     const newToken = await asUser(db, users.ana, () => scalar(`select public.renew_invitation($1)`, [created.id]));
     assert.notEqual(newToken, created.token);
     assert.equal((await rows(`select * from public.get_invitation($1)`, [created.token])).length, 0);
     assert.equal((await rows(`select state from public.get_invitation($1)`, [newToken]))[0].state, 'PENDING');
-    assert.ok(await hookAllows('lia@exemplo.com'));
   });
 
   test('canceled invitation cannot be accepted; only who can manage it cancels', async () => {
@@ -255,6 +260,55 @@ describe('opening and accepting', () => {
       asUser(db, users.rui, () => db.query(`select public.accept_invitation($1)`, [created.token])),
       /cancelado/,
     );
+  });
+
+  test('who left the team cannot resend the invitations they sent', async () => {
+    const created = await invite(users.caio, 'nina@exemplo.com', 'COORDINATOR', 'LECTORS', ids.parish);
+    await db.query(`update public.membership set status = 'ENDED', ended_at = now() where user_id = $1`, [users.caio]);
+    await assert.rejects(
+      asUser(db, users.caio, () => db.query(`select public.renew_invitation($1)`, [created.id])),
+      /não encontrado/,
+    );
+    ids.ninaInvitation = created.id;
+    ids.ninaToken = created.token;
+  });
+
+  test('"Fui convidado": the invited person finds and opens the invitation without the link', async () => {
+    users.nina = await createUser(db, 'Nina@exemplo.com', 'Nina Alves');
+    const mine = await asUser(db, users.nina, () => rows(`select * from public.my_pending_invitations()`));
+    assert.deepEqual(
+      mine.map((row) => [row.id, row.role, row.ministry, row.parish_city, row.parish_state]),
+      [[ids.ninaInvitation, 'COORDINATOR', 'LECTORS', 'Campinas', 'SP']],
+    );
+    assert.equal((await asUser(db, users.paulo, () => rows(`select * from public.my_pending_invitations()`))).length, 0);
+    await assert.rejects(
+      asUser(db, users.paulo, () => db.query(`select public.open_my_invitation($1)`, [ids.ninaInvitation])),
+      /não encontrado/,
+    );
+
+    const token = await asUser(db, users.nina, () => scalar(`select public.open_my_invitation($1)`, [ids.ninaInvitation]));
+    assert.equal((await rows(`select * from public.get_invitation($1)`, [ids.ninaToken])).length, 0);
+    assert.ok(await asUser(db, users.nina, () => scalar(`select public.accept_invitation($1)`, [token])));
+    assert.equal((await asUser(db, users.nina, () => rows(`select * from public.my_pending_invitations()`))).length, 0);
+    await assert.rejects(
+      asUser(db, users.nina, () => db.query(`select public.open_my_invitation($1)`, [ids.ninaInvitation])),
+      /não encontrado ou expirado/,
+    );
+  });
+
+  test('expired and canceled invitations do not show up in "Fui convidado"', async () => {
+    users.olga = await createUser(db, 'olga@exemplo.com', 'Olga Dias');
+    const expired = await invite(users.ana, 'olga@exemplo.com', 'COMMUNITY_LEADER', 'ALTAR_SERVERS', ids.parish, ids.nsf);
+    const canceled = await invite(users.ana, 'olga@exemplo.com', 'COMMUNITY_LEADER', 'ALTAR_SERVERS', ids.parish, ids.sma);
+    await db.query(`update public.invitation set expires_at = now() - interval '1 day' where id = $1`, [expired.id]);
+    await asUser(db, users.ana, () => db.query(`select public.cancel_invitation($1)`, [canceled.id]));
+    assert.equal((await asUser(db, users.olga, () => rows(`select * from public.my_pending_invitations()`))).length, 0);
+    for (const { id } of [expired, canceled]) {
+      await assert.rejects(
+        asUser(db, users.olga, () => db.query(`select public.open_my_invitation($1)`, [id])),
+        /não encontrado ou expirado/,
+      );
+    }
   });
 
   test('altar server invitations go through the registration, not the plain accept', async () => {

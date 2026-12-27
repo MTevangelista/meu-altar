@@ -1,3 +1,5 @@
+import type { Ministry } from '@/lib/labels';
+
 // Regras do cadastro da paróquia usadas no navegador e no servidor.
 
 // Palavras que não entram na sigla sugerida.
@@ -31,32 +33,17 @@ export function cleanAbbreviation(value: string): string {
 
 export type CommunityInput = { name: string; abbreviation: string; address?: string };
 
-// Link para pedir entrada na paróquia já com o código preenchido.
-export function joinPath(code: string): string {
-  return `/parishes/join?code=${encodeURIComponent(code)}`;
-}
-
 // Dados do formulário de paróquia (cadastro e edição), no formato das RPCs create_parish/update_parish.
 export type ParishPayload = {
-  ministry?: string | null;
   name: string;
   state: string;
   city: string;
   city_ibge_code: number | null;
   neighborhood: string;
-  diocese_id: string | null;
-  diocese_name: string;
+  diocese: string;
   deanery: string;
   main_church?: CommunityInput;
   communities?: CommunityInput[];
-};
-
-export type DioceseOption = { id: string; name: string; state: string | null; reviewed: boolean };
-
-export type SimilarParish = { id: string; code: string; name: string; city: string; state: string; neighborhood: string | null };
-
-export type ParishSummary = SimilarParish & {
-  diocese_name: string | null;
-  community_count: number;
-  coordinated_ministries: string[];
+  // Pastoral que quem cria também coordena (opcional).
+  ministry?: Ministry | null;
 };

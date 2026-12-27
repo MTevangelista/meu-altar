@@ -233,7 +233,7 @@ export function RegistrationForm({ token, ministry, parishName, homeCommunity, o
           </fieldset>
 
           <div className="flex items-center gap-3">
-            <span className="flex size-14 items-center justify-center rounded-full bg-accent-soft text-lg font-bold text-accent">
+            <span className="flex size-14 shrink-0 items-center justify-center rounded-full bg-accent-soft text-lg font-bold text-accent">
               {initials(displayName || fullName)}
             </span>
             <p className="text-xs leading-relaxed text-muted">
@@ -503,8 +503,8 @@ export function RegistrationForm({ token, ministry, parishName, homeCommunity, o
               />
               <span>
                 Sou responsável por <strong>{fullName.trim() || firstName}</strong> e autorizo a paróquia a guardar estes
-                dados no Meu Altar para organizar as escalas. Eles ficam visíveis só para a coordenação da pastoral e
-                para os responsáveis (LGPD).
+                dados no Meu Altar para organizar as escalas. Só a administração da paróquia, a coordenação e as
+                lideranças da pastoral e os responsáveis veem o cadastro (LGPD).
               </span>
             </label>
           )}

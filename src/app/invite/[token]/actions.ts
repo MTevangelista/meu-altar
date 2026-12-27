@@ -3,11 +3,11 @@
 import { redirect } from 'next/navigation';
 import { translateAuthError } from '@/lib/auth-errors';
 import { getInvitation } from '@/lib/data/invitation';
-import { getSiteUrl } from '@/lib/site-url';
+import { signUpWithEmail, type SignUpResult } from '@/lib/sign-up';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 import { rpcErrorMessage } from '@/lib/rpc-error';
 
-export type InviteAuthState = { error?: string; name?: string; confirmationSentTo?: string };
+export type InviteAuthState = SignUpResult;
 export type AcceptState = { error?: string };
 
 async function pendingInvitation(token: string) {
@@ -18,29 +18,16 @@ async function pendingInvitation(token: string) {
   return invitation;
 }
 
-// Cria a conta com o e-mail do convite (o hook do Supabase só deixa cadastrar com convite pendente).
+// Cria a conta com o e-mail do convite e volta para ele.
 export async function signUpForInvitation(_previous: InviteAuthState, formData: FormData): Promise<InviteAuthState> {
   const token = String(formData.get('token') ?? '');
-  const name = String(formData.get('name') ?? '').trim();
-  const password = String(formData.get('password') ?? '');
   const invitation = await pendingInvitation(token);
-
-  if (name.split(/\s+/).length < 2) return { error: 'Informe seu nome completo.', name };
-  if (password.length < 8) return { error: 'A senha precisa ter pelo menos 8 caracteres.', name };
-
-  const callbackUrl = new URL('/auth/callback', await getSiteUrl());
-  callbackUrl.searchParams.set('next', `/invite/${token}`);
-
-  const supabase = await createServerSupabaseClient();
-  const { data, error } = await supabase.auth.signUp({
+  return signUpWithEmail({
     email: invitation.email,
-    password,
-    options: { data: { full_name: name }, emailRedirectTo: callbackUrl.toString() },
+    name: String(formData.get('name') ?? '').trim(),
+    password: String(formData.get('password') ?? ''),
+    next: `/invite/${token}`,
   });
-  if (error) return { error: translateAuthError(error.message), name };
-  // Com confirmação de e-mail ligada no Supabase, a sessão só existe depois do clique no link.
-  if (!data.session) return { confirmationSentTo: invitation.email };
-  redirect(`/invite/${token}`);
 }
 
 export async function signInForInvitation(_previous: InviteAuthState, formData: FormData): Promise<InviteAuthState> {

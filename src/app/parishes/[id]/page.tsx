@@ -3,14 +3,12 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { Suspense } from 'react';
 import { cardClassName, ScreenHeader, sectionTitleClassName, SuccessAlert } from '@/components/ui';
-import { getSession } from '@/lib/data/session';
+import { parishContextKey } from '@/lib/data/invite-contexts';
+import { getSession, type Membership } from '@/lib/data/session';
 import { MEMBERSHIP_ROLE_LABELS, MINISTRY_LABELS, type MembershipRole, type Ministry } from '@/lib/labels';
-import { joinPath } from '@/lib/parish';
-import { getSiteUrl } from '@/lib/site-url';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 import { CommunitiesManager, type CommunityRow } from './communities-manager';
-import { LeaveButton } from './leave-button';
-import { ShareCode } from './share-code';
+import { EndMembershipButton } from './end-membership-button';
 
 export const metadata: Metadata = { title: 'Paróquia' };
 
@@ -26,17 +24,17 @@ export default function ParishPage({ params, searchParams }: PageProps<'/parishe
 
 type ParishRow = {
   id: string;
-  code: string;
   name: string;
   state: string;
   city: string;
   neighborhood: string | null;
+  diocese: string | null;
   deanery: string | null;
-  diocese: { name: string; reviewed: boolean } | null;
 };
 
 type TeamRow = {
   id: string;
+  user_id: string;
   role: MembershipRole;
   ministry: Ministry | null;
   is_lead: boolean;
@@ -44,17 +42,30 @@ type TeamRow = {
   community: { abbreviation: string } | null;
 };
 
+function describeMembership({ role, ministry, community }: Pick<TeamRow, 'role' | 'ministry' | 'community'>): string {
+  return [MEMBERSHIP_ROLE_LABELS[role], ministry && MINISTRY_LABELS[ministry], community?.abbreviation]
+    .filter(Boolean)
+    .join(' · ');
+}
+
+// Espelha a regra da RPC end_membership: Admin remove qualquer um; coordenador, só da sua pastoral.
+function canRemove(mine: Membership[], userId: string, row: TeamRow): boolean {
+  if (row.user_id === userId) return false;
+  return mine.some(
+    (membership) =>
+      membership.role === 'PARISH_ADMIN' ||
+      (membership.role === 'COORDINATOR' && row.ministry !== null && membership.ministry === row.ministry),
+  );
+}
+
 async function Parish({ params, searchParams }: PageProps<'/parishes/[id]'>) {
   const [{ id }, query, session] = await Promise.all([params, searchParams, getSession()]);
   if (!/^[0-9a-f-]{36}$/.test(id)) notFound();
 
   const supabase = await createServerSupabaseClient();
-  const [parishResult, communitiesResult, teamResult] = await Promise.all([
-    supabase
-      .from('parish')
-      .select('id, code, name, state, city, neighborhood, deanery, diocese:diocese_id (name, reviewed)')
-      .eq('id', id)
-      .maybeSingle(),
+  const [parishResult, communitiesResult, teamResult, uncoordinatedResult] = await Promise.all([
+    // As políticas RLS só devolvem a paróquia para quem faz parte dela (ou para o Master).
+    supabase.from('parish').select('id, name, state, city, neighborhood, diocese, deanery').eq('id', id).maybeSingle(),
     supabase
       .from('community')
       .select('id, name, abbreviation, address, is_main_church, active')
@@ -63,103 +74,133 @@ async function Parish({ params, searchParams }: PageProps<'/parishes/[id]'>) {
       .order('name'),
     supabase
       .from('membership')
-      .select('id, role, ministry, is_lead, profile:user_id (name), community:community_id (abbreviation)')
+      .select('id, user_id, role, ministry, is_lead, profile:user_id (name), community:community_id (abbreviation)')
       .eq('parish_id', id)
       .eq('status', 'ACTIVE')
-      .order('role'),
+      .order('role')
+      .order('ministry')
+      .order('started_at'),
+    supabase.rpc('ministries_without_coordinator', { p_parish_id: id }),
   ]);
-  const parish = parishResult.data as unknown as ParishRow | null;
+  const parish = parishResult.data as ParishRow | null;
   if (!parish) notFound();
 
-  const myMemberships = session.memberships.filter((membership) => membership.parish.id === id);
-  const canEdit = session.isMaster || myMemberships.some((membership) => membership.role === 'COORDINATOR');
+  const mine = session.memberships.filter((membership) => membership.parish.id === id);
+  const isAdmin = mine.some((membership) => membership.role === 'PARISH_ADMIN');
+  const canEdit = session.isMaster || mine.some((membership) => membership.role !== 'COMMUNITY_LEADER');
   const communities = (communitiesResult.data ?? []) as CommunityRow[];
-  const team = ((teamResult.data ?? []) as unknown as TeamRow[]).filter((row) => row.role !== 'COMMUNITY_LEADER');
-  const isMember = session.isMaster || communities.length > 0;
-  const link = `${await getSiteUrl()}${joinPath(parish.code)}`;
+  const team = (teamResult.data ?? []) as unknown as TeamRow[];
+  const uncoordinated = (uncoordinatedResult.data ?? []) as Ministry[];
+  // O último Admin não sai: a paróquia ficaria sem ninguém para cuidar dela (a RPC também recusa).
+  const isOnlyAdmin = isAdmin && team.filter((row) => row.role === 'PARISH_ADMIN').length === 1;
+  const leavable = mine.filter((membership) => membership.role !== 'PARISH_ADMIN' || !isOnlyAdmin);
+  const inviteHref = `/invitations?context=${parishContextKey(id)}`;
 
   return (
     <>
       <ScreenHeader
         title={parish.name}
         subtitle={[parish.neighborhood, `${parish.city}/${parish.state}`].filter(Boolean).join(' · ')}
-        backHref={session.isMaster && myMemberships.length === 0 ? '/master' : '/'}
+        backHref={session.isMaster && mine.length === 0 ? '/master' : '/'}
       />
 
-      {query.created === '1' && (
+      {query.created === '1' && isAdmin && (
         <SuccessAlert>
-          Paróquia cadastrada! Compartilhe o código com os coordenadores das outras pastorais e convide a sua equipe.
+          <p className="font-semibold">Paróquia criada!</p>
+          <p className="mt-1">Agora convide os coordenadores, as lideranças e os servidores.</p>
+          <Link href={`${inviteHref}&role=COORDINATOR`} className="mt-2 inline-block font-semibold underline">
+            Convidar a equipe
+          </Link>
         </SuccessAlert>
       )}
 
-      <ShareCode code={parish.code} link={link} parishName={parish.name} />
-
-      {isMember ? (
-        <>
-          <section className="flex flex-col gap-2">
-            <div className="flex items-baseline justify-between">
-              <h2 className={sectionTitleClassName}>DADOS</h2>
-              {canEdit && (
-                <Link href={`/parishes/${id}/edit`} className="text-[13px] font-semibold text-accent">
-                  Editar
-                </Link>
-              )}
-            </div>
-            <dl className={`${cardClassName} grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2 text-sm`}>
-              <dt className="text-muted">Diocese</dt>
-              <dd>
-                {parish.diocese ? parish.diocese.name : '—'}
-                {parish.diocese && !parish.diocese.reviewed && <span className="text-xs text-warning"> · em revisão</span>}
-              </dd>
-              <dt className="text-muted">Forania</dt>
-              <dd>{parish.deanery ?? '—'}</dd>
-            </dl>
-          </section>
-
-          <section className="flex flex-col gap-2">
-            <div className="flex items-baseline justify-between">
-              <h2 className={sectionTitleClassName}>COMUNIDADES</h2>
-              <span className="text-xs text-muted">a sigla aparece na escala</span>
-            </div>
-            <CommunitiesManager parishId={id} communities={communities} canEdit={canEdit} />
-          </section>
-
-          {team.length > 0 && (
-            <section className="flex flex-col gap-2">
-              <h2 className={sectionTitleClassName}>COORDENAÇÃO</h2>
-              <ul className="rounded-xl border border-line bg-white px-3.5">
-                {team.map((row) => (
-                  <li key={row.id} className="flex items-center justify-between gap-2 border-b border-line-soft py-2.5 last:border-b-0">
-                    <span className="flex flex-col gap-0.5">
-                      <strong className="text-sm">{row.profile?.name || 'Sem nome'}</strong>
-                      <span className="text-xs text-muted">
-                        {row.ministry ? MINISTRY_LABELS[row.ministry] : MEMBERSHIP_ROLE_LABELS[row.role]}
-                      </span>
-                    </span>
-                    {row.is_lead && <span className="text-xs font-semibold text-accent">Principal</span>}
-                  </li>
-                ))}
-              </ul>
-            </section>
+      <section className="flex flex-col gap-2">
+        <div className="flex items-baseline justify-between">
+          <h2 className={sectionTitleClassName}>DADOS</h2>
+          {canEdit && (
+            <Link href={`/parishes/${id}/edit`} className="text-[13px] font-semibold text-accent">
+              Editar
+            </Link>
           )}
+        </div>
+        <dl className={`${cardClassName} grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2 text-sm`}>
+          <dt className="text-muted">Diocese</dt>
+          <dd>{parish.diocese ?? '—'}</dd>
+          <dt className="text-muted">Forania</dt>
+          <dd>{parish.deanery ?? '—'}</dd>
+        </dl>
+      </section>
 
-          {myMemberships
-            .filter((membership) => membership.role !== 'PARISH_ADMIN')
-            .map((membership) => {
-              const ministry = membership.ministry ? MINISTRY_LABELS[membership.ministry] : '';
-              const isLeader = membership.role === 'COMMUNITY_LEADER';
-              const label = isLeader
-                ? `Sair da liderança de ${ministry} (${membership.community?.abbreviation})`
-                : `Sair da coordenação de ${ministry}`;
-              const warning = isLeader
-                ? 'Você deixa de ser liderança dessa comunidade e só volta por convite da coordenação. Continuar?'
-                : 'Você fica sem paróquia nessa pastoral. Para voltar, peça entrada de novo; para cadastrar outra paróquia, precisa de autorização do Master. Continuar?';
-              return <LeaveButton key={membership.id} membershipId={membership.id} label={label} warning={warning} />;
-            })}
-        </>
-      ) : (
-        <section className={`${cardClassName} text-sm text-muted`}>Você não faz parte desta paróquia.</section>
-      )}
+      <section className="flex flex-col gap-2">
+        <div className="flex items-baseline justify-between">
+          <h2 className={sectionTitleClassName}>COMUNIDADES</h2>
+          <span className="text-xs text-muted">a sigla aparece na escala</span>
+        </div>
+        <CommunitiesManager parishId={id} communities={communities} canEdit={canEdit} />
+      </section>
+
+      <section className="flex flex-col gap-2">
+        <div className="flex items-baseline justify-between">
+          <h2 className={sectionTitleClassName}>EQUIPE</h2>
+          {(isAdmin || session.isMaster) && (
+            <Link href={inviteHref} className="text-[13px] font-semibold text-accent">
+              {isAdmin ? 'Convidar' : 'Convidar Admin'}
+            </Link>
+          )}
+        </div>
+        {uncoordinated.length > 0 && (
+          <ul className="rounded-xl border border-warning/30 bg-warning-soft/40 px-3.5">
+            {uncoordinated.map((ministry) => (
+              <li key={ministry} className="flex items-center justify-between gap-2 border-b border-line-soft py-2.5 last:border-b-0">
+                <span className="flex flex-col gap-0.5">
+                  <strong className="text-sm">{MINISTRY_LABELS[ministry]}</strong>
+                  <span className="text-xs text-warning">Sem coordenação</span>
+                </span>
+                <Link
+                  href={`${inviteHref}&role=COORDINATOR&ministry=${ministry}`}
+                  className="shrink-0 text-xs font-semibold text-accent"
+                >
+                  Convidar coordenador
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+        <ul className="rounded-xl border border-line bg-white px-3.5">
+          {team.map((row) => {
+            const name = row.profile?.name || 'Sem nome';
+            return (
+              <li key={row.id} className="flex items-center justify-between gap-2 border-b border-line-soft py-2.5 last:border-b-0">
+                <span className="flex min-w-0 flex-col gap-0.5">
+                  <strong className="text-sm">
+                    {name}
+                    {row.is_lead && <span className="text-xs font-semibold text-accent"> · Principal</span>}
+                  </strong>
+                  <span className="text-xs text-muted">{describeMembership(row)}</span>
+                </span>
+                {canRemove(mine, session.id, row) && (
+                  <EndMembershipButton
+                    membershipId={row.id}
+                    label="Remover"
+                    warning={`Remover ${name} (${describeMembership(row)})? A pessoa só volta por convite.`}
+                    leaving={false}
+                  />
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      </section>
+
+      {leavable.map((membership) => (
+        <EndMembershipButton
+          key={membership.id}
+          membershipId={membership.id}
+          label={`Sair: ${describeMembership(membership)}`}
+          warning={`Você deixa de ter o papel "${describeMembership(membership)}" nesta paróquia e só volta por convite. Continuar?`}
+          leaving
+        />
+      ))}
     </>
   );
 }

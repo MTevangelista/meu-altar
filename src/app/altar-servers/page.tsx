@@ -88,7 +88,9 @@ async function AltarServers() {
     <>
       <ScreenHeader
         title="Servidores"
-        subtitle={ministries.length === 1 ? `${MINISTRY_LABELS[ministries[0]]} · ${servers.length} ativos` : `${servers.length} ativos`}
+        subtitle={[ministries.length === 1 && MINISTRY_LABELS[ministries[0]], `${servers.length} ${servers.length === 1 ? 'ativo' : 'ativos'}`]
+          .filter(Boolean)
+          .join(' · ')}
       />
 
       {servers.length === 0 ? (

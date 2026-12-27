@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useActionState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { ErrorAlert, GoogleIcon, inputClassName, primaryButtonClassName } from '@/components/ui';
@@ -53,6 +54,13 @@ export function SignInForm() {
           {isPending ? 'Entrando…' : 'Entrar'}
         </button>
       </form>
+
+      <p className="text-center text-sm text-muted">
+        Ainda não tem conta?{' '}
+        <Link href={next === '/' ? '/sign-up' : `/sign-up?next=${encodeURIComponent(next)}`} className="font-semibold text-accent">
+          Criar conta
+        </Link>
+      </p>
     </div>
   );
 }

@@ -61,20 +61,24 @@ const isMinistry = (value: unknown): value is Ministry => typeof value === 'stri
 
 async function Invitations({ searchParams }: Pick<PageProps<'/invitations'>, 'searchParams'>) {
   const [session, query] = await Promise.all([getSession(), searchParams]);
-  const contexts = await getInviteContexts(session);
-  // Links da área do Master já escolhem a paróquia, o papel e a pastoral.
+  const contextKey = typeof query.context === 'string' ? query.context : undefined;
+  const contexts = await getInviteContexts(session, contextKey);
+  // Links da página da paróquia já escolhem a paróquia, o papel e a pastoral.
   const initial = {
-    contextKey: typeof query.context === 'string' ? query.context : undefined,
+    contextKey,
     role: isRole(query.role) ? query.role : undefined,
     ministry: isMinistry(query.ministry) ? query.ministry : undefined,
   };
 
+  // Convites que a pessoa enviou e os das paróquias dela (o Master não vê aqui os de todas).
+  const parishIds = [...new Set(session.memberships.map((membership) => membership.parish.id))];
   const supabase = await createServerSupabaseClient();
   const { data } = await supabase
     .from('invitation')
     .select(
       'id, email, role, ministry, status, expires_at, accepted_at, community:community_id (abbreviation), accepted_profile:accepted_by (name)',
     )
+    .or(`invited_by.eq.${session.id}${parishIds.length > 0 ? `,parish_id.in.(${parishIds.join(',')})` : ''}`)
     .order('created_at', { ascending: false })
     .limit(50);
   const rows = (data ?? []) as unknown as InvitationRow[];
@@ -92,7 +96,7 @@ async function Invitations({ searchParams }: Pick<PageProps<'/invitations'>, 'se
         </section>
       ) : (
         <section className={`${cardClassName} text-sm text-muted`}>
-          Só a coordenação e a liderança das pastorais enviam convites.
+          Só quem administra, coordena ou lidera uma pastoral envia convites.
         </section>
       )}
 
