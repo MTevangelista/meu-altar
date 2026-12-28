@@ -23,7 +23,7 @@ async function NewAltarServer() {
 
   return (
     <>
-      <ScreenHeader title="Cadastrar servidor" subtitle="Sem convite: a equipe preenche os dados" backHref="/altar-servers" />
+      <ScreenHeader title="Cadastrar servidor" subtitle="Maiores de 18 anos, sem convite" backHref="/altar-servers" />
       {scopes.length > 0 ? (
         // A chave limpa o rascunho quando outra conta entra no mesmo navegador.
         <NewServerForm key={session.id} scopes={scopes} />

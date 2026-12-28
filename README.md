@@ -64,8 +64,13 @@ Aplicação web mobile-first para gerenciar os Servidores do Altar (Coroinhas e 
 - **Link do convite** (`/invite/<token>`): a pessoa cria a conta ou entra, confirma os dados e ganha o vínculo. Quem se cadastrou sem abrir o link encontra o convite no início e em **Fui convidado** (`/invitations/received`).
 - **Cadastro do servidor** (`/invite/<token>/altar-server`): em 3 passos, o responsável (ou o próprio servidor, se for maior de idade) informa os dados, o nome na escala (conferido enquanto digita), onde e quando pode servir e, para menores, a autorização do responsável.
 - **Servidores** (`/altar-servers`): a equipe vê os cadastros, com os novos na lista "Aguardando habilidades" e os desativados à parte.
-- **Cadastro direto** (`/altar-servers/new`): Admin, coordenação e liderança cadastram sem convite, nas pastorais e comunidades que gerenciam. O responsável é opcional e entra sem conta e sem autorização de uso dos dados. Ligar uma conta a esse cadastro depois ainda não existe: um convite criaria outro.
+- **Cadastro direto** (`/altar-servers/new`): Admin, coordenação e liderança cadastram sem convite, **só maiores de 18 anos**, nas pastorais e comunidades que gerenciam. Menores entram por convite, com a autorização do responsável. Ligar uma conta a esse cadastro depois ainda não existe: um convite criaria outro.
 - As regras ficam nas RPCs de `supabase/migrations/*_invitations.sql`; o banco guarda só o hash do token.
+
+## Apagar a conta
+
+- **Tela** (`/account/delete`, com link no rodapé do início): a própria pessoa apaga o login, o perfil, os vínculos e os convites. Os cadastros de servidor continuam na paróquia, sem acesso.
+- O único Admin precisa convidar outro antes; a última pessoa apaga a paróquia junto. As regras ficam na RPC `delete_own_account`, que remove o usuário de `auth.users`.
 
 ## Ficha do servidor
 
@@ -78,7 +83,7 @@ Aplicação web mobile-first para gerenciar os Servidores do Altar (Coroinhas e 
 ## Testes e verificações
 
 ```bash
-npm run db:test     # aplica as migrations num Postgres em memória (PGlite) e testa regras de acesso, convites, cadastros e a ficha do servidor
+npm run db:test     # aplica as migrations num Postgres em memória (PGlite) e testa regras de acesso, convites, cadastros, a ficha do servidor e a exclusão de conta
 npm run typecheck   # TypeScript
 npm run lint        # ESLint
 npm run build       # build de produção

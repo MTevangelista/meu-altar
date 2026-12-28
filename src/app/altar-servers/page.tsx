@@ -115,7 +115,7 @@ async function AltarServers({ searchParams }: Pick<PageProps<'/altar-servers'>, 
           <p className="font-semibold">{inactive.length > 0 ? 'Nenhum servidor ativo.' : 'Nenhum servidor cadastrado ainda.'}</p>
           <p className="text-muted">
             Envie convites: o servidor (ou o responsável) preenche o cadastro pelo link.
-            {canRegister && ' Ou cadastre você, sem convite.'}
+            {canRegister && ' Maiores de 18 anos você também pode cadastrar direto.'}
           </p>
           <Link href="/invitations" className="mt-1 self-start font-semibold text-accent hover:underline">
             Ir para convites →

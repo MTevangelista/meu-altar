@@ -82,8 +82,7 @@ async function AltarServer({ params, searchParams }: PageProps<'/altar-servers/[
     </Link>
   );
   const isMinor = ageOn(server.birthDate) < 18;
-  const withoutGuardian = isMinor && server.guardians.length === 0;
-  const missingConsent = isMinor && !withoutGuardian && !server.guardians.some((guardian) => guardian.consentAt);
+  const missingConsent = isMinor && !server.guardians.some((guardian) => guardian.consentAt);
   const otherCommunities = server.otherCommunityOptions.filter((community) => server.otherCommunityIds.includes(community.id));
 
   return (
@@ -121,7 +120,7 @@ async function AltarServer({ params, searchParams }: PageProps<'/altar-servers/[
         </dl>
       </Section>
 
-      <Guardians server={server} withoutGuardian={withoutGuardian} missingConsent={missingConsent} />
+      <Guardians server={server} isMinor={isMinor} missingConsent={missingConsent} />
 
       <Section title="ONDE E QUANDO SERVE" action={editLink}>
         <div className={`${cardClassName} flex flex-col gap-3 text-sm`}>
@@ -161,21 +160,17 @@ function PhoneLink({ phone }: { phone: string | null }) {
 
 function Guardians({
   server,
-  withoutGuardian,
+  isMinor,
   missingConsent,
 }: {
   server: AltarServerProfile;
-  withoutGuardian: boolean;
+  isMinor: boolean;
   missingConsent: boolean;
 }) {
   const someoneHasAccount = server.guardians.some((guardian) => guardian.hasAccount);
+  // De adulto sem responsável com conta, são só contatos.
   return (
-    <Section title={server.hasOwnAccount ? 'CONTATOS DE EMERGÊNCIA' : 'RESPONSÁVEIS'}>
-      {withoutGuardian && (
-        <p className="rounded-[10px] bg-warning-soft px-3 py-2.5 text-xs leading-relaxed text-warning">
-          Menor sem responsável: não há contato de um adulto nem autorização para o uso dos dados (LGPD).
-        </p>
-      )}
+    <Section title={isMinor || (someoneHasAccount && !server.hasOwnAccount) ? 'RESPONSÁVEIS' : 'CONTATOS DE EMERGÊNCIA'}>
       {missingConsent && (
         <p className="rounded-[10px] bg-warning-soft px-3 py-2.5 text-xs leading-relaxed text-warning">
           Falta a autorização do responsável para o uso dos dados (LGPD).{' '}

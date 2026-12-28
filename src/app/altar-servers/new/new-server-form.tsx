@@ -64,7 +64,6 @@ function Fields({ scopes, markSent }: { scopes: RegistrationScope[]; markSent: (
   const severalParishes = new Set(scopes.map((item) => item.community.parishId)).size > 1;
   const age = /^\d{4}-\d{2}-\d{2}$/.test(birthDate) ? ageOn(birthDate) : null;
   const isMinor = age !== null && age < 18;
-  const isAdult = age !== null && age >= 18;
 
   const checkName = useCallback(
     (name: string) => checkNewAltarServerName(scope.community.id, ministry, name),
@@ -86,6 +85,7 @@ function Fields({ scopes, markSent }: { scopes: RegistrationScope[]; markSent: (
     if (!hasFirstAndLastName(displayName)) return 'O nome na escala precisa ter nome e sobrenome.';
     if (conflict) return `Já existe ${conflict} na escala. Use outro sobrenome.`;
     if (age === null || age < 0 || age > 100) return 'Informe a data de nascimento.';
+    if (isMinor) return 'Menor de 18 anos é cadastrado por convite, com a autorização do responsável.';
     if (needsRole && !role) return 'Escolha o cargo: Coroinha ou Cerimoniário.';
     if (guardians.some((guardian) => !guardian.name.trim() || !hasPhone(guardian.phone))) {
       return 'Informe nome e telefone com DDD de cada responsável, ou remova o que estiver em branco.';
@@ -132,11 +132,11 @@ function Fields({ scopes, markSent }: { scopes: RegistrationScope[]; markSent: (
   return (
     <form onSubmit={submit} noValidate className="flex flex-col gap-5">
       <p className="rounded-[10px] bg-accent-soft px-3 py-2.5 text-xs leading-relaxed text-accent-dark">
-        Se o responsável vai acompanhar pelo app, prefira o{' '}
+        Só para maiores de 18 anos. Menores entram por{' '}
         <Link href="/invitations" className="font-semibold underline">
           convite
         </Link>
-        : um cadastro feito aqui ainda não pode ser ligado a uma conta.
+        , com o responsável autorizando no app. Um cadastro feito aqui ainda não pode ser ligado a uma conta.
       </p>
 
       {error && <ErrorAlert>{error}</ErrorAlert>}
@@ -181,31 +181,34 @@ function Fields({ scopes, markSent }: { scopes: RegistrationScope[]; markSent: (
         </Field>
       </div>
 
+      {isMinor && (
+        <p role="status" className="rounded-[10px] bg-warning-soft px-3 py-2 text-xs leading-relaxed text-warning">
+          Menor de 18 anos não é cadastrado por aqui.{' '}
+          <Link href="/invitations" className="font-semibold underline">
+            Envie um convite ao responsável
+          </Link>
+          .
+        </p>
+      )}
+
       {needsRole && <RolePicker value={role} onChange={setRole} />}
 
       <section className="flex flex-col gap-2.5">
         <div className="flex items-baseline justify-between">
-          <h2 className="text-[13px] font-semibold">{isAdult ? 'Contatos de emergência' : 'Responsáveis'}</h2>
+          <h2 className="text-[13px] font-semibold">Contatos de emergência</h2>
           <span className="text-xs text-muted">opcional</span>
         </div>
         {guardians.map((guardian) => (
           <GuardianFields
             key={guardian.key}
-            title={isAdult ? 'CONTATO' : 'RESPONSÁVEL'}
+            title="CONTATO"
             guardian={guardian}
             onChange={(changes) => updateGuardian(guardian.key, changes)}
             onRemove={() => setGuardians((current) => current.filter((item) => item.key !== guardian.key))}
           />
         ))}
-        {isMinor && (
-          <p role="status" className="rounded-[10px] bg-warning-soft px-3 py-2 text-xs leading-relaxed text-warning">
-            {guardians.length === 0
-              ? 'Menor sem responsável. Dá para salvar assim, mas fica sem contato de um adulto e sem a autorização para o uso dos dados (LGPD).'
-              : 'A autorização para o uso dos dados fica pendente: a equipe não autoriza por ninguém (LGPD).'}
-          </p>
-        )}
         <button type="button" onClick={addGuardian} className="self-start text-sm font-semibold text-accent hover:underline">
-          + Adicionar {isAdult ? 'contato' : 'responsável'}
+          + Adicionar contato
         </button>
       </section>
 

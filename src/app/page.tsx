@@ -133,6 +133,12 @@ async function Dashboard() {
           {parishes.length > 0 ? 'Criar outra paróquia' : 'Criar uma paróquia'}
         </Link>
       )}
+
+      {!session.isMaster && (
+        <Link href="/account/delete" className="mt-auto self-center text-xs text-muted hover:text-danger hover:underline">
+          Apagar minha conta
+        </Link>
+      )}
     </>
   );
 }

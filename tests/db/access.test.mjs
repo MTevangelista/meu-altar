@@ -178,7 +178,7 @@ describe('altar servers', () => {
       db.query(`select public.create_altar_server($1)`, [
         JSON.stringify({
           home_community_id: community, ministry: 'ALTAR_SERVERS', full_name: name, display_name: name,
-          birth_date: '2013-05-05', role: 'SERVER',
+          birth_date: '1995-05-05', role: 'SERVER',
         }),
       ]);
     await asUser(db, users.paulo, async () => {

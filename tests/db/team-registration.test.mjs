@@ -1,5 +1,5 @@
-// Testes do cadastro direto pela equipe e da remoção de responsável sem conta
-// (20261227000300_team_registration_and_guardian_removal.sql). Rodar com: npm run db:test
+// Testes do cadastro direto pela equipe (só adultos) e da remoção de responsável sem conta
+// (20261227000300 e 20261227000400). Rodar com: npm run db:test
 import { before, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { asUser, createDatabase, createUser } from './pglite.mjs';
@@ -25,7 +25,7 @@ const create = (user, data = {}) =>
       home_community_id: ids.sjo,
       ministry: 'ALTAR_SERVERS',
       full_name: data.display_name,
-      birth_date: '2014-03-10',
+      birth_date: '1995-03-10',
       role: 'SERVER',
       ...data,
     }),
@@ -37,6 +37,14 @@ const serverRow = async (id) => (await rows(`select * from public.altar_server w
 const guardiansOf = (server) =>
   rows(`select id, name, user_id, consent_at from public.guardian where altar_server_id = $1 order by name`, [server]);
 const countServers = () => scalar(`select count(*)::int from public.altar_server`);
+
+// Um menor como o convite deixa: inserido direto, porque a equipe não cadastra menores.
+const addMinor = (name) =>
+  scalar(
+    `insert into public.altar_server (parish_id, home_community_id, ministry, full_name, display_name, birth_date, role)
+     values ($1, $2, 'ALTAR_SERVERS', $3, $3, '2014-03-10', 'SERVER') returning id`,
+    [ids.parish, ids.sjo, name],
+  );
 
 async function addGuardian(server, name, user = null, consented = false) {
   return scalar(
@@ -130,7 +138,7 @@ describe('registering directly by the team', () => {
 
     const [log] = await rows(`select user_id, data from public.audit_log where entity_id = $1`, [id]);
     assert.equal(log.user_id, users.ana);
-    assert.deepEqual(log.data, { minor: true, guardians: 1 });
+    assert.deepEqual(log.data, { guardians: 1 });
   });
 
   test('the role is only for altar servers', async () => {
@@ -199,25 +207,41 @@ describe('registering directly by the team', () => {
     );
   });
 
-  test('a minor without guardian can be edited later by the team, and gets no consent from it', async () => {
-    const id = await create(users.paulo, { display_name: 'Kaio Nunes' });
-    await update(users.paulo, id, { phone: '(19) 91111-0000', guardians: [], removed_guardian_ids: [], consent: true });
-    assert.equal((await serverRow(id)).phone, '(19) 91111-0000');
-    for (const user of [users.nara, users.rita, users.fora]) {
-      await assert.rejects(update(user, id, { phone: '1' }), /Servidor não encontrado/);
+  test('nobody registers a minor directly, not even the admin', async () => {
+    const before = await countServers();
+    const seventeen = await scalar(`select (current_date - interval '18 years' + interval '1 day')::date::text`);
+    const eighteen = await scalar(`select (current_date - interval '18 years')::date::text`);
+    for (const user of [users.helena, users.ana, users.paulo]) {
+      for (const birthDate of ['2014-03-10', seventeen]) {
+        await assert.rejects(
+          create(user, { display_name: 'Kaio Nunes', birth_date: birthDate, guardians: [guardian('Lia Nunes')] }),
+          /por convite/,
+        );
+      }
     }
+    assert.equal(await countServers(), before);
+    await create(users.paulo, { display_name: 'Lara Nunes', birth_date: eighteen });
+  });
 
-    await update(users.paulo, id, { guardians: [guardian('Lia Nunes')], consent: true });
-    const [lia] = await guardiansOf(id);
-    assert.equal(lia.consent_at, null);
-    // Depois de informado, o último não sai mais.
-    await assert.rejects(update(users.paulo, id, { removed_guardian_ids: [lia.id] }), /pelo menos um responsável/);
+  test('a record without authorization is not turned into a minor later', async () => {
+    const id = await create(users.ana, { display_name: 'Ravi Luz', guardians: [guardian('Sol Luz')] });
+    for (const user of [users.ana, users.helena]) {
+      await assert.rejects(
+        update(user, id, { birth_date: '2014-03-10', guardians: [guardian('Sol Luz')] }),
+        /não tem a autorização/,
+      );
+    }
+    assert.equal(await scalar(`select birth_date::text from public.altar_server where id = $1`, [id]), '1995-03-10');
+
+    // Com um responsável que tem conta, a data pode ser corrigida e ele autoriza depois.
+    await addGuardian(id, 'Maria Silva', users.maria);
+    await update(users.ana, id, { birth_date: '2014-03-10' });
   });
 });
 
 describe('removing a guardian without account (RN-08, RF-65a)', () => {
   test('one who already consented leaves, and who stays may still owe the consent', async () => {
-    const id = await create(users.ana, { display_name: 'Luna Melo' });
+    const id = await addMinor('Luna Melo');
     const consented = await addGuardian(id, 'Nilo Melo', null, true);
     const pending = await addGuardian(id, 'Olga Melo');
 
@@ -232,7 +256,7 @@ describe('removing a guardian without account (RN-08, RF-65a)', () => {
   });
 
   test('the guardian with an account can remove another one without account', async () => {
-    const id = await create(users.ana, { display_name: 'Mel Silva' });
+    const id = await addMinor('Mel Silva');
     await addGuardian(id, 'Maria Silva', users.maria, true);
     const other = await addGuardian(id, 'Pablo Silva', null, true);
     await update(users.maria, id, { removed_guardian_ids: [other] });
@@ -240,7 +264,7 @@ describe('removing a guardian without account (RN-08, RF-65a)', () => {
   });
 
   test('the last guardian of a minor stays, even after consenting', async () => {
-    const id = await create(users.ana, { display_name: 'Noah Dias' });
+    const id = await addMinor('Noah Dias');
     const only = await addGuardian(id, 'Quim Dias', null, true);
     for (const user of [users.ana, users.helena, users.paulo]) {
       await assert.rejects(update(user, id, { removed_guardian_ids: [only] }), /pelo menos um responsável/);
@@ -248,10 +272,14 @@ describe('removing a guardian without account (RN-08, RF-65a)', () => {
     assert.equal((await guardiansOf(id)).length, 1);
   });
 
+  test('a minor without any guardian cannot be saved, not even by the team', async () => {
+    const id = await addMinor('Theo Reis');
+    await assert.rejects(update(users.ana, id, { phone: '1' }), /pelo menos um responsável/);
+  });
+
   test('an adult can be left without emergency contacts', async () => {
     const id = await create(users.ana, {
       display_name: 'Otto Ramos',
-      birth_date: '1990-01-01',
       guardians: [guardian('Rui Ramos')],
     });
     const [contact] = await guardiansOf(id);
@@ -260,9 +288,9 @@ describe('removing a guardian without account (RN-08, RF-65a)', () => {
   });
 });
 
-// Ligar depois a conta do responsável a um cadastro feito pela equipe ainda não existe: o convite
-// sempre cria um cadastro novo, e só o nome na escala impede a repetição.
-test('inviting the guardian of a server registered by the team does not reach that record', async () => {
+// Ligar depois uma conta a um cadastro feito pela equipe ainda não existe: o convite sempre cria um
+// cadastro novo, e só o nome na escala impede a repetição.
+test('inviting a server registered by the team does not reach that record', async () => {
   const existing = await create(users.ana, { display_name: 'Pietro Alves' });
   const [invitation] = await as(
     users.ana,
@@ -273,19 +301,16 @@ test('inviting the guardian of a server registered by the team does not reach th
     as(users.fora, `select public.register_altar_server($1, $2) as id`, [
       invitation.token,
       JSON.stringify({
+        is_self: true,
         full_name: 'Pietro Alves',
         display_name: displayName,
-        birth_date: '2014-03-10',
+        birth_date: '1995-03-10',
         role: 'SERVER',
-        guardians: [guardian('Sara Alves', { is_account_holder: true })],
-        consent: true,
       }),
     ]).then(([row]) => row.id);
 
   await assert.rejects(register('Pietro Alves'), /Já existe um servidor/);
-  const duplicate = await register('Pietro Souza');
-  assert.notEqual(duplicate, existing);
-  assert.deepEqual(await guardiansOf(existing), []);
+  assert.notEqual(await register('Pietro Souza'), existing);
 });
 
 test('visitors cannot call the new functions', async () => {
