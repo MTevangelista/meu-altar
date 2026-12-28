@@ -91,13 +91,13 @@ function badgeRow(text: string, fill: Fill, size: number, measure: Measure): Row
 
 // "Nome (SIGLA)" à esquerda e as funções à direita; sem largura para os dois, as funções vão para baixo.
 function personRows(line: ExportMass['lines'][number], width: number, size: number, measure: Measure): Row[] {
-  if (line.vacant) return textRows('Vaga', { width, size, bold: true, ink: 'warning', measure });
-
-  const { name, abbreviation, functions } = line;
+  const { functions } = line;
+  const name = line.vacant ? 'Vaga' : line.name;
+  const tag = line.vacant ? '' : `(${line.abbreviation})`;
+  const ink: Ink = line.vacant ? 'warning' : 'ink';
   const nameWidth = measure(name, size, true);
-  const tag = `(${abbreviation})`;
   const space = measure(' ', size, false);
-  const leftWidth = nameWidth + space + measure(tag, size, false);
+  const leftWidth = tag ? nameWidth + space + measure(tag, size, false) : nameWidth;
   const rightWidth = measure(functions, size, false);
   const fitsName = leftWidth <= width;
 
@@ -107,8 +107,8 @@ function personRows(line: ExportMass['lines'][number], width: number, size: numb
           height: lineHeight(size),
           boxes: [],
           texts: [
-            { x: 0, y: 0, text: name, size, bold: true, ink: 'ink' },
-            { x: nameWidth + space, y: 0, text: tag, size, bold: false, ink: 'muted' },
+            { x: 0, y: 0, text: name, size, bold: true, ink },
+            ...(tag ? [{ x: nameWidth + space, y: 0, text: tag, size, bold: false, ink: 'muted' as const }] : []),
           ],
         },
       ]

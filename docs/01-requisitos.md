@@ -260,7 +260,7 @@ As entregas até aqui cobrem montar, marcar como pronta, publicar e ver, o PDF e
 
 - **Onde e quem:** em `/schedule`, quando o mês está **publicado**, para quem já o vê (equipe, servidor ou responsável). O servidor do site confere a sessão e o acesso antes de gerar. O filtro de comunidade vale no arquivo; o de servidor, não.
 - **Conteúdo:** paróquia, forania (se houver), pastoral e mês/ano; por missa, data, dia da semana, hora, título, comunidade, "Todos de Vestes" (com as comunidades dispensadas), "Nome (SIGLA)" e funções, grupo em texto livre. **Sem logos:** o cadastro ainda não guarda imagem da paróquia. Missa cancelada aparece marcada, sem nomes.
-- **Privacidade:** só nome de exibição, sigla e função. Cadastro desativado em missa futura sai como "Vaga", mesmo quando quem exporta é da equipe.
+- **Privacidade:** só nome de exibição, sigla e função. Cadastro desativado em missa futura sai como "Vaga", com a função que falta e sem o nome, mesmo quando quem exporta é da equipe.
 - **Formatos:** PDF em A4, com texto selecionável e número de página; imagens de 1080 px de largura, divididas quando o mês não cabe numa só (um mês com 40 missas cheias dá cerca de 8). Emojis e letras fora do alfabeto latino são retirados.
 - **No celular** abre o compartilhamento do aparelho; se o navegador não permitir, e no computador, o arquivo é baixado.
 

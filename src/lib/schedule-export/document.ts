@@ -3,7 +3,9 @@
 import type { RosterMass, RosterMonth } from '@/lib/data/roster';
 import { formatDayHeading, formatMonth, formatTime } from '@/lib/mass';
 
-export type ExportLine = { vacant: true } | { vacant: false; name: string; abbreviation: string; functions: string };
+export type ExportLine =
+  | { vacant: true; functions: string }
+  | { vacant: false; name: string; abbreviation: string; functions: string };
 
 export type ExportMass = {
   heading: string;
@@ -52,13 +54,14 @@ export function cleanText(value: string | null | undefined): string {
 
 function toLine(entry: RosterMass['entries'][number]): ExportLine {
   // Cadastro desativado numa missa que ainda vai acontecer: para a equipe o banco manda o nome junto, mas no
-  // arquivo sai só a vaga.
-  if (entry.vacant) return { vacant: true };
+  // arquivo sai só a vaga, com a função que falta.
+  const functions = entry.skills.map((skill) => cleanText(skill.name)).join(' / ');
+  if (entry.vacant) return { vacant: true, functions };
   return {
     vacant: false,
     name: cleanText(entry.name),
     abbreviation: cleanText(entry.abbreviation),
-    functions: entry.skills.map((skill) => cleanText(skill.name)).join(' / '),
+    functions,
   };
 }
 

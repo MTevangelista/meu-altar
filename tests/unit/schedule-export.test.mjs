@@ -49,16 +49,18 @@ const source = (masses, communityId = null) => ({
 });
 
 describe('what goes into the file', () => {
-  test('a deactivated record in a coming mass is only "vacant", even with the name the team receives', () => {
+  test('a deactivated record in a coming mass is only "vacant" and the function, even with the name the team receives', () => {
     const list = [mass(1, 0, { entries: [entry('Nome Desativado', { vacant: true }), entry('Ana Exemplo')] })];
     const document = buildExportDocument(source(list));
     assert.deepEqual(document.masses[0].lines, [
-      { vacant: true },
+      { vacant: true, functions: 'Turiferário' },
       { vacant: false, name: 'Ana Exemplo', abbreviation: 'NSF', functions: 'Turiferário' },
     ]);
     assert.ok(!JSON.stringify(document).includes('Desativado'));
     const texts = layoutDocument(document, PDF_SPEC, measure).flatMap((page) => page.texts.map((item) => item.text));
     assert.ok(texts.includes('Vaga'));
+    assert.equal(texts.filter((text) => text === 'Turiferário').length, 2);
+    assert.ok(!texts.some((text) => text.startsWith('()')));
     assert.ok(!texts.join(' ').includes('Desativado'));
   });
 
