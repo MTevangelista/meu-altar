@@ -243,13 +243,13 @@ describe('leaving and removing people', () => {
   });
 
   test('memberships cannot be changed directly, bypassing the RPC', async () => {
-    const result = await asUser(db, users.eva, () =>
-      db.query(`update public.membership set role = 'PARISH_ADMIN', ministry = null where user_id = $1`, [users.eva]),
+    await assert.rejects(
+      as(users.eva, `update public.membership set role = 'PARISH_ADMIN', ministry = null where user_id = $1`, [users.eva]),
+      /permission denied for table membership/,
     );
-    assert.equal(result.affectedRows, 0);
     await assert.rejects(
       as(users.gabi, `insert into public.membership (user_id, role, parish_id) values ($1, 'PARISH_ADMIN', $2)`, [users.gabi, ids.parish]),
-      /row-level security/,
+      /permission denied for table membership/,
     );
   });
 });

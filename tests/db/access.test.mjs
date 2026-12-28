@@ -279,3 +279,42 @@ describe('rosters', () => {
     );
   });
 });
+
+// Projetos novos do Supabase não liberam tabelas e funções para a API sozinhos: sem GRANT, tudo dá "permission denied".
+describe('API privileges', () => {
+  test('signed-in users have exactly the table operations that have a policy', async () => {
+    const mismatches = await rows(`
+      select c.relname, op.name
+      from pg_class c
+      cross join (values ('SELECT'), ('INSERT'), ('UPDATE'), ('DELETE'), ('TRUNCATE')) as op(name)
+      where c.relnamespace = 'public'::regnamespace and c.relkind = 'r'
+        and exists (
+          select 1 from pg_policies p
+          where p.schemaname = 'public' and p.tablename = c.relname and p.cmd in (op.name, 'ALL')
+        ) is distinct from (
+          has_table_privilege('authenticated', c.oid, op.name)
+          or (op.name = 'UPDATE' and has_any_column_privilege('authenticated', c.oid, 'UPDATE'))
+        )`);
+    assert.deepEqual(mismatches, []);
+  });
+
+  test('visitors have no access to tables or views', async () => {
+    const exposed = await rows(`
+      select relname from pg_class
+      where relnamespace = 'public'::regnamespace and relkind in ('r', 'v')
+        and has_table_privilege('anon', oid, 'SELECT, INSERT, UPDATE, DELETE')`);
+    assert.deepEqual(exposed, []);
+  });
+
+  test('signed-in users can execute every function used by policies and views', async () => {
+    const missing = await rows(`
+      select p.proname from pg_proc p
+      where p.pronamespace = 'public'::regnamespace
+        and not has_function_privilege('authenticated', p.oid, 'EXECUTE')
+        and (
+          exists (select 1 from pg_policies where concat(qual, with_check) ~ ('\\m' || p.proname || '\\('))
+          or exists (select 1 from pg_views where schemaname = 'public' and definition ~ ('\\m' || p.proname || '\\('))
+        )`);
+    assert.deepEqual(missing, []);
+  });
+});

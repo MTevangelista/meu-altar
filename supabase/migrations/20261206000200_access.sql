@@ -277,8 +277,42 @@ alter table public.community_month_roster enable row level security;
 alter table public.parish_month_roster enable row level security;
 alter table public.audit_log enable row level security;
 
--- Visitantes sem login não acessam nada.
-revoke all on all tables in schema public from anon;
+-- Permissões de tabela. Projetos novos do Supabase não liberam mais as tabelas para a API sozinhos
+-- (https://github.com/orgs/supabase/discussions/45329), então cada uma precisa do próprio GRANT. Partimos do zero
+-- para valer o mesmo em qualquer projeto: visitantes sem login não acessam nada, e quem tem conta recebe só as
+-- operações que têm política abaixo; as linhas que cada um alcança são decididas pelas políticas.
+-- Tabela nova: criar o GRANT junto com as políticas (tests/db/access.test.mjs confere).
+revoke all on all tables in schema public from anon, authenticated;
+grant select on
+  public.membership, public.invitation, public.parish_month_roster, public.audit_log
+to authenticated;
+grant select, update on
+  public.parish
+to authenticated;
+grant select, insert on
+  public.swap_request
+to authenticated;
+grant select, insert, update on
+  public.community, public.skill, public.altar_server, public.mass_recurrence, public.mass,
+  public.roster, public.attendance, public.community_month_roster
+to authenticated;
+grant select, insert, delete on
+  public.altar_server_community, public.availability, public.altar_server_skill,
+  public.mass_excused_community, public.roster_entry_skill
+to authenticated;
+grant select, insert, update, delete on
+  public.guardian, public.roster_entry
+to authenticated;
+
+-- Funções que as políticas, a view e os gatilhos executam com a permissão de quem está logado.
+grant execute on function
+  public.current_user_is_master(), public.is_parish_member(uuid), public.shares_parish_with(uuid),
+  public.is_self_or_guardian(uuid), public.is_altar_server_team(uuid),
+  public.is_ministry_team(uuid, public.ministry), public.manages_ministry(uuid, public.ministry),
+  public.manages_community(uuid, public.ministry), public.manages_parish(uuid),
+  public.manages_masses(uuid), public.manages_altar_server(uuid), public.can_view_roster(uuid),
+  public.can_edit_roster(uuid), public.normalize_name(text), public.month_of(timestamptz)
+to authenticated;
 
 -- profile ----------------------------------------------------------------------
 create policy profile_select on public.profile for select to authenticated
@@ -286,7 +320,7 @@ create policy profile_select on public.profile for select to authenticated
 -- Cada um edita só os próprios dados básicos; "is_master" e "active" ficam fora do alcance.
 create policy profile_update on public.profile for update to authenticated
   using (id = (select auth.uid())) with check (id = (select auth.uid()));
-revoke insert, update, delete on public.profile from authenticated;
+grant select on public.profile to authenticated;
 grant update (name, phone, birth_date) on public.profile to authenticated;
 
 -- parish -----------------------------------------------------------------------

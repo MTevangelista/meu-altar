@@ -25,8 +25,9 @@ Aplicação web mobile-first para gerenciar os Servidores do Altar (Coroinhas e 
 2. Crie um projeto no [Supabase](https://supabase.com) (plano gratuito) e aplique as migrations:
 
    ```bash
+   npx supabase login
    npx supabase link --project-ref <ref-do-projeto>
-   npx supabase db push
+   npx supabase db push --remote
    ```
 
 3. No painel do Supabase:
