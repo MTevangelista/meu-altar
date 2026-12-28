@@ -262,9 +262,7 @@ describe('editing the data (RF-62a, RF-68)', () => {
     assert.ok(rosa.consent_at);
   });
 
-  test('nobody removes a guardian with an account or who already consented', async () => {
-    const [rosa] = await guardiansOf(ids.pedro);
-    await assert.rejects(update(users.ana, ids.pedro, { removed_guardian_ids: [rosa.id] }), /não pode ser removido/);
+  test('nobody removes a guardian who has an account', async () => {
     await addGuardian(ids.lucas, 'João Silva');
     for (const user of [users.ana, users.maria]) {
       await assert.rejects(update(user, ids.lucas, { removed_guardian_ids: [ids.mariaRow] }), /não pode ser removido/);

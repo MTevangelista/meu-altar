@@ -173,16 +173,22 @@ describe('altar servers', () => {
     assert.equal(result.length, 0);
   });
 
-  test('community leader registers altar servers only in their own community', async () => {
-    await asUser(db, users.paulo, async () => {
-      await db.query(insertAltarServer, [
-        ids.parish, ids.sjo, 'ALTAR_SERVERS', 'Pedro Nunes', 'Pedro Nunes', '2013-05-05', 'SERVER', null,
+  test('community leader registers altar servers only in their own community, and only through the RPC', async () => {
+    const register = (community, name) =>
+      db.query(`select public.create_altar_server($1)`, [
+        JSON.stringify({
+          home_community_id: community, ministry: 'ALTAR_SERVERS', full_name: name, display_name: name,
+          birth_date: '2013-05-05', role: 'SERVER',
+        }),
       ]);
+    await asUser(db, users.paulo, async () => {
+      await register(ids.sjo, 'Pedro Nunes');
+      await assert.rejects(register(ids.nsf, 'Ana Costa'), /não pode cadastrar/);
       await assert.rejects(
         db.query(insertAltarServer, [
-          ids.parish, ids.nsf, 'ALTAR_SERVERS', 'Ana Costa', 'Ana Costa', '2013-05-05', 'SERVER', null,
+          ids.parish, ids.sjo, 'ALTAR_SERVERS', 'Bia Costa', 'Bia Costa', '2013-05-05', 'SERVER', null,
         ]),
-        /row-level security/,
+        /permission denied/,
       );
     });
   });

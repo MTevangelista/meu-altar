@@ -64,20 +64,21 @@ Aplicação web mobile-first para gerenciar os Servidores do Altar (Coroinhas e 
 - **Link do convite** (`/invite/<token>`): a pessoa cria a conta ou entra, confirma os dados e ganha o vínculo. Quem se cadastrou sem abrir o link encontra o convite no início e em **Fui convidado** (`/invitations/received`).
 - **Cadastro do servidor** (`/invite/<token>/altar-server`): em 3 passos, o responsável (ou o próprio servidor, se for maior de idade) informa os dados, o nome na escala (conferido enquanto digita), onde e quando pode servir e, para menores, a autorização do responsável.
 - **Servidores** (`/altar-servers`): a equipe vê os cadastros, com os novos na lista "Aguardando habilidades" e os desativados à parte.
+- **Cadastro direto** (`/altar-servers/new`): Admin, coordenação e liderança cadastram sem convite, nas pastorais e comunidades que gerenciam. O responsável é opcional e entra sem conta e sem autorização de uso dos dados. Ligar uma conta a esse cadastro depois ainda não existe: um convite criaria outro.
 - As regras ficam nas RPCs de `supabase/migrations/*_invitations.sql`; o banco guarda só o hash do token.
 
 ## Ficha do servidor
 
 - **Ficha** (`/altar-servers/<id>`): abre ao tocar no servidor na lista ou, para o responsável e o próprio servidor, no início. Quem não tem acesso vê "não encontrado"; a equipe de outra comunidade só consulta.
 - **Habilidades:** Admin, coordenação da pastoral e liderança da comunidade de origem marcam e salvam, o que tira o servidor de "Aguardando habilidades". Funções de cerimoniário só para o cargo Cerimoniário.
-- **Editar** (`/altar-servers/<id>/edit`): a mesma equipe e o responsável (ou o próprio servidor) corrigem os dados, as comunidades e a disponibilidade. Só a equipe muda o cargo. Responsável com conta ou que já autorizou o uso dos dados não é removido.
+- **Editar** (`/altar-servers/<id>/edit`): a mesma equipe e o responsável (ou o próprio servidor) corrigem os dados, as comunidades e a disponibilidade. Só a equipe muda o cargo. Responsável com conta não é removido; sem conta, pode sair, mas um menor não perde o último.
 - **Desativar e reativar:** só a equipe. Nada é apagado.
-- O cadastro só muda pelas RPCs de `supabase/migrations/*_altar_server_profile.sql`: a gravação direta nas tabelas do servidor é bloqueada.
+- O cadastro só é criado e alterado por RPCs (convite, cadastro direto e ficha): a gravação direta nas tabelas do servidor é bloqueada.
 
 ## Testes e verificações
 
 ```bash
-npm run db:test     # aplica as migrations num Postgres em memória (PGlite) e testa regras de acesso, convites, cadastro e a ficha do servidor
+npm run db:test     # aplica as migrations num Postgres em memória (PGlite) e testa regras de acesso, convites, cadastros e a ficha do servidor
 npm run typecheck   # TypeScript
 npm run lint        # ESLint
 npm run build       # build de produção

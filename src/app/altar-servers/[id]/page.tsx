@@ -82,7 +82,8 @@ async function AltarServer({ params, searchParams }: PageProps<'/altar-servers/[
     </Link>
   );
   const isMinor = ageOn(server.birthDate) < 18;
-  const missingConsent = isMinor && !server.guardians.some((guardian) => guardian.consentAt);
+  const withoutGuardian = isMinor && server.guardians.length === 0;
+  const missingConsent = isMinor && !withoutGuardian && !server.guardians.some((guardian) => guardian.consentAt);
   const otherCommunities = server.otherCommunityOptions.filter((community) => server.otherCommunityIds.includes(community.id));
 
   return (
@@ -90,6 +91,7 @@ async function AltarServer({ params, searchParams }: PageProps<'/altar-servers/[
       {header}
 
       {query.saved === '1' && <SuccessAlert>Dados salvos.</SuccessAlert>}
+      {query.created === '1' && <SuccessAlert>Servidor cadastrado. Falta definir as habilidades.</SuccessAlert>}
       {!server.active && (
         <p role="status" className="rounded-[10px] bg-warning-soft px-3 py-2.5 text-sm text-warning">
           Cadastro desativado: não entra nas escalas.
@@ -119,7 +121,7 @@ async function AltarServer({ params, searchParams }: PageProps<'/altar-servers/[
         </dl>
       </Section>
 
-      <Guardians server={server} missingConsent={missingConsent} />
+      <Guardians server={server} withoutGuardian={withoutGuardian} missingConsent={missingConsent} />
 
       <Section title="ONDE E QUANDO SERVE" action={editLink}>
         <div className={`${cardClassName} flex flex-col gap-3 text-sm`}>
@@ -157,12 +159,29 @@ function PhoneLink({ phone }: { phone: string | null }) {
   );
 }
 
-function Guardians({ server, missingConsent }: { server: AltarServerProfile; missingConsent: boolean }) {
+function Guardians({
+  server,
+  withoutGuardian,
+  missingConsent,
+}: {
+  server: AltarServerProfile;
+  withoutGuardian: boolean;
+  missingConsent: boolean;
+}) {
+  const someoneHasAccount = server.guardians.some((guardian) => guardian.hasAccount);
   return (
     <Section title={server.hasOwnAccount ? 'CONTATOS DE EMERGÊNCIA' : 'RESPONSÁVEIS'}>
+      {withoutGuardian && (
+        <p className="rounded-[10px] bg-warning-soft px-3 py-2.5 text-xs leading-relaxed text-warning">
+          Menor sem responsável: não há contato de um adulto nem autorização para o uso dos dados (LGPD).
+        </p>
+      )}
       {missingConsent && (
         <p className="rounded-[10px] bg-warning-soft px-3 py-2.5 text-xs leading-relaxed text-warning">
-          Falta a autorização do responsável para o uso dos dados (LGPD). Quem tem conta autoriza abrindo “Editar”.
+          Falta a autorização do responsável para o uso dos dados (LGPD).{' '}
+          {someoneHasAccount
+            ? 'Quem tem conta autoriza abrindo “Editar”.'
+            : 'Nenhum responsável tem conta no app, então ela ainda não pode ser registrada.'}
         </p>
       )}
       {server.guardians.length === 0 ? (

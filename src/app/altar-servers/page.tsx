@@ -1,7 +1,8 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { Suspense } from 'react';
-import { cardClassName, ScreenHeader, sectionTitleClassName } from '@/components/ui';
+import { cardClassName, ScreenHeader, secondaryButtonClassName, sectionTitleClassName } from '@/components/ui';
+import { getRegistrationScopes } from '@/lib/data/altar-server';
 import { getSession, type Session } from '@/lib/data/session';
 import { ageOn, initials } from '@/lib/format';
 import { ALTAR_SERVER_ROLE_LABELS, MINISTRY_LABELS, type AltarServerRole, type Ministry } from '@/lib/labels';
@@ -84,6 +85,7 @@ async function AltarServers({ searchParams }: Pick<PageProps<'/altar-servers'>, 
   const inactive = allServers.filter((server) => !server.active);
   if (status === 'inactive') return <InactiveServers servers={inactive} />;
   const servers = allServers.filter((server) => server.active);
+  const canRegister = (await getRegistrationScopes(session)).length > 0;
 
   const ministries = [...new Set(servers.map((server) => server.ministry))];
   const waiting = servers.filter((server) => !server.skills_set_at);
@@ -102,10 +104,19 @@ async function AltarServers({ searchParams }: Pick<PageProps<'/altar-servers'>, 
           .join(' · ')}
       />
 
+      {canRegister && (
+        <Link href="/altar-servers/new" className={secondaryButtonClassName}>
+          Cadastrar servidor
+        </Link>
+      )}
+
       {servers.length === 0 ? (
         <section className={`${cardClassName} flex flex-col gap-2 text-sm leading-relaxed`}>
           <p className="font-semibold">{inactive.length > 0 ? 'Nenhum servidor ativo.' : 'Nenhum servidor cadastrado ainda.'}</p>
-          <p className="text-muted">Envie convites: o servidor (ou o responsável) preenche o cadastro pelo link.</p>
+          <p className="text-muted">
+            Envie convites: o servidor (ou o responsável) preenche o cadastro pelo link.
+            {canRegister && ' Ou cadastre você, sem convite.'}
+          </p>
           <Link href="/invitations" className="mt-1 self-start font-semibold text-accent hover:underline">
             Ir para convites →
           </Link>

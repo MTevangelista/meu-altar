@@ -12,6 +12,7 @@ import type { AltarServerUpdate } from '@/lib/altar-server';
 import { hasFirstAndLastName, suggestDisplayName } from '@/lib/altar-server-registration';
 import { availabilitySlots } from '@/lib/availability';
 import type { AltarServerProfile } from '@/lib/data/altar-server';
+import { hasPhone, toggled } from '@/lib/form';
 import { ageOn, formatPhone } from '@/lib/format';
 import { ALTAR_SERVER_ROLE_LABELS } from '@/lib/labels';
 import { checkAltarServerName, updateAltarServer } from '../actions';
@@ -27,17 +28,6 @@ type GuardianDraft = {
   consented: boolean;
   isMine: boolean;
 };
-
-function toggled(current: ReadonlySet<string>, value: string): Set<string> {
-  const next = new Set(current);
-  if (next.has(value)) next.delete(value);
-  else next.add(value);
-  return next;
-}
-
-function hasPhone(value: string): boolean {
-  return value.replace(/\D/g, '').length >= 10;
-}
 
 export function EditForm({ server }: { server: AltarServerProfile }) {
   const [error, setError] = useState<string | null>(null);
@@ -72,6 +62,9 @@ export function EditForm({ server }: { server: AltarServerProfile }) {
   const isMinor = age !== null && age < 18;
   // Responsável com conta que ainda não autorizou (ex.: a data de nascimento foi corrigida para um menor).
   const needsConsent = isMinor && guardians.some((guardian) => guardian.isMine && !guardian.consented);
+  // RN-08: o último responsável de um menor não sai. Só a equipe salva o menor que já estava sem nenhum.
+  const withoutGuardian = isMinor && guardians.length === 0;
+  const needsGuardian = withoutGuardian && (removedIds.length > 0 || !server.canManage);
   const removedSkills =
     server.role === 'MASTER_OF_CEREMONIES' && role === 'SERVER'
       ? server.skills.filter((skill) => skill.masterOfCeremoniesOnly && server.assignedSkillIds.includes(skill.id))
@@ -104,7 +97,7 @@ export function EditForm({ server }: { server: AltarServerProfile }) {
     if (guardians.some((guardian) => !guardian.name.trim() || !hasPhone(guardian.phone))) {
       return 'Informe nome e telefone com DDD de cada responsável, ou remova o que estiver em branco.';
     }
-    if (isMinor && guardians.length === 0) return 'Servidor menor de 18 anos precisa de pelo menos um responsável.';
+    if (needsGuardian) return 'Servidor menor de 18 anos precisa de pelo menos um responsável.';
     if (availability.size === 0) return 'Marque pelo menos um dia e turno em que pode servir.';
     if (needsConsent && !consent) return 'Para menores, marque a autorização do responsável.';
     return null;
@@ -192,27 +185,32 @@ export function EditForm({ server }: { server: AltarServerProfile }) {
       <section className="flex flex-col gap-2.5">
         <div className="flex items-baseline justify-between">
           <h2 className="text-[13px] font-semibold">{server.hasOwnAccount ? 'Contatos de emergência' : 'Responsáveis'}</h2>
-          <span className="text-xs text-muted">{server.hasOwnAccount ? 'opcional' : 'obrigatório para menores'}</span>
+          <span className="text-xs text-muted">
+            {server.hasOwnAccount || (server.canManage && server.guardians.length === 0) ? 'opcional' : 'obrigatório para menores'}
+          </span>
         </div>
-        {guardians.map((guardian) => {
-          // Quem tem conta ou já autorizou não sai por aqui: o vínculo e o consentimento se perderiam.
-          const locked = guardian.hasAccount || guardian.consented;
-          return (
-            <GuardianFields
-              key={guardian.key}
-              title={guardian.isMine ? 'VOCÊ' : server.hasOwnAccount ? 'CONTATO' : 'RESPONSÁVEL'}
-              guardian={guardian}
-              onChange={(changes) => updateGuardian(guardian.key, changes)}
-              onRemove={locked ? undefined : () => removeGuardian(guardian)}
-              note={
-                locked &&
-                (guardian.hasAccount
-                  ? 'Tem acesso pela própria conta, por isso não pode ser removido.'
-                  : 'Já autorizou o uso dos dados, por isso não pode ser removido.')
-              }
-            />
-          );
-        })}
+        {guardians.map((guardian) => (
+          <GuardianFields
+            key={guardian.key}
+            title={guardian.isMine ? 'VOCÊ' : server.hasOwnAccount ? 'CONTATO' : 'RESPONSÁVEL'}
+            guardian={guardian}
+            onChange={(changes) => updateGuardian(guardian.key, changes)}
+            // Quem tem conta não sai por aqui: o vínculo se perderia.
+            onRemove={guardian.hasAccount ? undefined : () => removeGuardian(guardian)}
+            note={
+              guardian.hasAccount
+                ? 'Tem acesso pela própria conta, por isso não pode ser removido.'
+                : guardian.consented && 'Já autorizou o uso dos dados. Se for removido, essa autorização sai junto.'
+            }
+          />
+        ))}
+        {withoutGuardian && (
+          <p role="status" className="rounded-[10px] bg-warning-soft px-3 py-2 text-xs leading-relaxed text-warning">
+            {needsGuardian
+              ? 'Em servidor menor, o último responsável não sai. Adicione outro antes de salvar.'
+              : 'Menor sem responsável. Dá para salvar assim, mas falta a autorização para o uso dos dados (LGPD).'}
+          </p>
+        )}
         <button type="button" onClick={addGuardian} className="self-start text-sm font-semibold text-accent hover:underline">
           + Adicionar {server.hasOwnAccount ? 'contato' : 'responsável'}
         </button>

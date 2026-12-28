@@ -1,7 +1,8 @@
 import 'server-only';
 import { notFound } from 'next/navigation';
 import { availabilityKey } from '@/lib/availability';
-import type { AltarServerRole, Ministry, Shift } from '@/lib/labels';
+import type { Session } from '@/lib/data/session';
+import { MINISTRY_LABELS, type AltarServerRole, type Ministry, type Shift } from '@/lib/labels';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 
 export type CommunityOption = { id: string; name: string; abbreviation: string };
@@ -169,4 +170,44 @@ export async function getAltarServerProfile(id: string): Promise<AltarServerProf
     canManage: manages.data === true,
     isFamily: family.data === true,
   };
+}
+
+// Onde quem está logado pode cadastrar um servidor: uma comunidade ativa e as pastorais permitidas nela.
+export type RegistrationScope = {
+  community: CommunityOption & { parishId: string; parishName: string };
+  ministries: Ministry[];
+  otherCommunities: CommunityOption[];
+};
+
+// A mesma regra de manages_community, só para montar a tela: quem decide é o banco, que confere de novo.
+export async function getRegistrationScopes({ memberships }: Session): Promise<RegistrationScope[]> {
+  if (memberships.length === 0) return [];
+  const supabase = await createServerSupabaseClient();
+  const { data, error } = await supabase
+    .from('community')
+    .select('id, parish_id, name, abbreviation')
+    .in('parish_id', [...new Set(memberships.map((membership) => membership.parish.id))])
+    .eq('active', true)
+    .order('is_main_church', { ascending: false })
+    .order('name');
+  if (error) throw new Error(`Não foi possível ler as comunidades: ${error.message}`);
+  const communities = (data ?? []) as (CommunityOption & { parish_id: string })[];
+
+  return communities.flatMap(({ id, parish_id: parishId, name, abbreviation }) => {
+    const here = memberships.filter(
+      (membership) =>
+        membership.parish.id === parishId && (membership.role !== 'COMMUNITY_LEADER' || membership.community?.id === id),
+    );
+    const ministries = (Object.keys(MINISTRY_LABELS) as Ministry[]).filter((ministry) =>
+      here.some((membership) => membership.role === 'PARISH_ADMIN' || membership.ministry === ministry),
+    );
+    if (ministries.length === 0) return [];
+    return {
+      community: { id, name, abbreviation, parishId, parishName: here[0].parish.name },
+      ministries,
+      otherCommunities: communities
+        .filter((other) => other.parish_id === parishId && other.id !== id)
+        .map((other) => ({ id: other.id, name: other.name, abbreviation: other.abbreviation })),
+    };
+  });
 }
