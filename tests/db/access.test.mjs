@@ -196,45 +196,38 @@ describe('altar servers', () => {
     await assert.rejects(insert('  lúcas   SILVA '), /altar_server_display_name_idx/);
   });
 
-  test('guardian edits role and phone but cannot change the home community', async () => {
-    await asUser(db, users.maria, async () => {
-      const result = await db.query(`update public.altar_server set phone = '19 98888-0000', role = 'SERVER' where id = $1`, [ids.lucas]);
-      assert.equal(result.affectedRows, 1);
-      await assert.rejects(
-        db.query(`update public.altar_server set home_community_id = $1 where id = $2`, [ids.sjo, ids.lucas]),
-        /Só a coordenação/,
-      );
-    });
+  test('nobody writes altar server data directly; everything goes through the RPCs', async () => {
+    const attempts = [
+      `update public.altar_server set role = 'MASTER_OF_CEREMONIES'`,
+      `update public.altar_server set active = false`,
+      `update public.guardian set user_id = null`,
+      `delete from public.guardian`,
+      `insert into public.guardian (altar_server_id, name, phone) values ('${ids.lucas}', 'Outra Pessoa', '19 90000-0000')`,
+      `delete from public.availability`,
+      `delete from public.altar_server_community`,
+      `insert into public.altar_server_skill (altar_server_id, skill_id) values ('${ids.lucas}', '${ids.thurifer}')`,
+    ];
+    for (const user of [users.maria, users.ana]) {
+      for (const sql of attempts) {
+        await assert.rejects(asUser(db, user, () => db.query(sql)), /permission denied/, sql);
+      }
+    }
   });
 
   test('skills: guardian cannot assign; coordinator can', async () => {
-    await assert.rejects(
-      asUser(db, users.maria, () =>
-        db.query(`insert into public.altar_server_skill (altar_server_id, skill_id) values ($1, $2)`, [ids.lucas, ids.thurifer]),
-      ),
-      /row-level security/,
-    );
-    await asUser(db, users.ana, () =>
-      db.query(`insert into public.altar_server_skill (altar_server_id, skill_id) values ($1, $2)`, [ids.lucas, ids.thurifer]),
-    );
+    const assign = (user) =>
+      asUser(db, user, () => db.query(`select public.set_altar_server_skills($1, $2)`, [ids.lucas, [ids.thurifer]]));
+    await assert.rejects(assign(users.maria), /define as habilidades/);
+    await assign(users.ana);
   });
 
   test('master-of-ceremonies skills only for the Master of Ceremonies role', async () => {
-    await assert.rejects(
-      asUser(db, users.ana, () =>
-        db.query(`insert into public.altar_server_skill (altar_server_id, skill_id) values ($1, $2)`, [
-          ids.lucas,
-          ids.mainMasterOfCeremonies,
-        ]),
-      ),
-      /só para cerimoniários/,
-    );
-    await asUser(db, users.paulo, () =>
-      db.query(`insert into public.altar_server_skill (altar_server_id, skill_id) values ($1, $2)`, [
-        ids.davi,
-        ids.mainMasterOfCeremonies,
-      ]),
-    );
+    const assign = (user, server) =>
+      asUser(db, user, () =>
+        db.query(`select public.set_altar_server_skills($1, $2)`, [server, [ids.mainMasterOfCeremonies]]),
+      );
+    await assert.rejects(assign(users.ana, ids.lucas), /só para cerimoniários/);
+    await assign(users.paulo, ids.davi);
   });
 });
 

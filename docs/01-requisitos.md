@@ -170,10 +170,11 @@ flowchart TD
 | RF-62a | Comunidades onde pode servir e disponibilidade podem ser editadas pelo servidor/responsável e por coordenação/liderança. |
 | RF-67 | **Foto de perfil:** opcional, enviada no cadastro ou depois pelo servidor/responsável (trocar ou remover a qualquer momento). Sem foto, o sistema mostra as **iniciais** do nome (ex.: "LS"). A foto só é visível para usuários logados da mesma paróquia, e foto de menor exige o consentimento do responsável (LGPD). A imagem é reduzida e recortada em quadrado no envio. |
 | RF-68 | **Nome na escala sem ambiguidade:** o campo pede **nome e sobrenome** (pelo menos duas palavras) e sugere um a partir do nome completo (ex.: "Lucas Silva"). Ao digitar, o sistema verifica se já existe servidor da mesma pastoral na paróquia com o mesmo nome na escala (ignorando acentos e maiúsculas). Se existir, mostra um alerta e não deixa continuar até o nome ficar diferente. Coordenação e liderança também podem editar o nome na escala. |
-| RF-66 | **Funções de cerimoniário** (Cerimoniário Principal, Aux. Ambão, Aux. Credência, Aux. Coroinhas) só podem ser atribuídas a quem tem cargo **Cerimoniário**. O cerimoniário pode receber também qualquer função de coroinha. |
-| RF-63 | Servidor pode ser desativado (afastado) sem perder o histórico de escalas. |
+| RF-66 | **Funções de cerimoniário** (Cerimoniário Principal, Aux. Ambão, Aux. Credência, Aux. Coroinhas) só podem ser atribuídas a quem tem cargo **Cerimoniário**. O cerimoniário pode receber também qualquer função de coroinha. Se o cargo mudar para Coroinha, as funções de cerimoniário são removidas na mesma gravação, com aviso na tela; sem nenhuma outra habilidade, o servidor volta para "Aguardando habilidades". |
+| RF-63 | Servidor pode ser desativado (afastado) sem perder o histórico de escalas, e reativado depois. Só quem gerencia o servidor (Admin, coordenação da pastoral, liderança da comunidade de origem) faz isso, com confirmação. Desativado, ele sai da lista de ativos (há uma lista à parte), deixa de contar como pessoa da paróquia (RF-27a) e o responsável só vê o aviso de cadastro desativado. |
 | RF-64 | Cada pastoral tem uma lista padrão de habilidades, e o coordenador pode **adicionar habilidades extras** para a sua paróquia. |
-| RF-65 | Ao registrar dados de menor, o sistema registra o **consentimento do responsável** (LGPD). |
+| RF-65 | Ao registrar dados de menor, o sistema registra o **consentimento do responsável** (LGPD). Cada responsável autoriza por si: se uma correção da data de nascimento tornar o servidor menor, quem tem conta autoriza ao abrir a edição, e a equipe não consente por ninguém. |
+| RF-65a | Pela ficha, não se remove responsável que **tem conta** ligada ao servidor ou que **já consentiu**; o nome e o telefone podem ser corrigidos. |
 
 **Habilidades padrão:**
 
@@ -255,8 +256,9 @@ flowchart TD
 | Marcar escala da comunidade como pronta | — | ✅ | ✅ | ✅ comunidade | — |
 | Publicar escala paroquial do mês | — | ✅ | ✅ pastoral | — | — |
 | Ver resumo/estatísticas por função | — | ✅ | ✅ | ✅ | ✅ próprio / dependentes |
-| Editar disponibilidade | — | — | ✅ | ✅ | ✅ própria / dependentes |
-| Definir habilidades e corrigir cargo do servidor | — | ✅ | ✅ | ✅ comunidade | — |
+| Editar dados do servidor (nome, nascimento, telefone, responsáveis, comunidades e disponibilidade) | — | ✅ | ✅ pastoral | ✅ comunidade | ✅ próprios / dependentes |
+| Desativar e reativar servidor | — | ✅ | ✅ pastoral | ✅ comunidade | — |
+| Definir habilidades e corrigir cargo do servidor | — | ✅ | ✅ pastoral | ✅ comunidade | — |
 | Confirmar presença / avisar ausência / pedir troca | — | — | — | — | ✅ própria / dependentes |
 | Aprovar troca | — | ✅ | ✅ | ✅ comunidade | — |
 

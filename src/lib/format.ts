@@ -14,6 +14,12 @@ export function formatDayMonthName(value: string | Date): string {
   return dayMonthName.format(new Date(value));
 }
 
+// "2014-03-10" → "10/03/2014". Sem passar por Date: data sem hora não pode mudar com o fuso.
+export function formatDate(value: string): string {
+  const [year, month, day] = value.split('-');
+  return `${day}/${month}/${year}`;
+}
+
 // Dias inteiros até a data (arredonda para cima; 0 = hoje).
 export function daysUntil(value: string | Date, now = new Date()): number {
   return Math.ceil((new Date(value).getTime() - now.getTime()) / 86_400_000);

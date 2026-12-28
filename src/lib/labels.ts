@@ -71,3 +71,6 @@ export type BrazilianState = (typeof BRAZILIAN_STATES)[number][0];
 export function isBrazilianState(value: string): value is BrazilianState {
   return BRAZILIAN_STATES.some(([code]) => code === value);
 }
+
+// Parentesco dos responsáveis (o banco guarda o texto).
+export const RELATIONSHIPS = ['Mãe', 'Pai', 'Avó', 'Avô', 'Tia', 'Tio', 'Irmã', 'Irmão', 'Responsável legal', 'Outro'] as const;

@@ -109,9 +109,19 @@ async function Dashboard() {
           <h2 className="text-[13px] font-bold tracking-[0.04em] text-muted">SERVIDORES</h2>
           <ul className="rounded-xl border border-line bg-white px-3.5">
             {session.altarServers.map((server) => (
-              <li key={server.id} className="flex items-center justify-between border-b border-line-soft py-3 last:border-b-0">
-                <strong className="text-sm">{server.display_name}</strong>
-                <span className="text-xs text-muted">{server.isSelf ? MINISTRY_LABELS[server.ministry] : 'dependente'}</span>
+              <li key={server.id} className="border-b border-line-soft last:border-b-0">
+                <Link
+                  href={`/altar-servers/${server.id}`}
+                  className="-mx-3.5 flex items-center justify-between gap-3 px-3.5 py-3 hover:bg-line-soft"
+                >
+                  <strong className="text-sm">{server.display_name}</strong>
+                  <span className="flex items-center gap-2 text-xs text-muted">
+                    {server.isSelf ? MINISTRY_LABELS[server.ministry] : 'dependente'}
+                    <span aria-hidden="true" className="text-lg">
+                      ›
+                    </span>
+                  </span>
+                </Link>
               </li>
             ))}
           </ul>
