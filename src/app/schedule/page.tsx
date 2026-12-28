@@ -12,6 +12,7 @@ import { formatDayMonth } from '@/lib/format';
 import { MINISTRY_LABELS } from '@/lib/labels';
 import { formatDayHeading, formatMonth, formatTime, isMonth, todayInBrazil } from '@/lib/mass';
 import { rosterHref, scheduleHref, type ScheduleQuery } from '@/lib/roster';
+import { ExportButtons } from './export-buttons';
 import { MinistryTabs } from './ministry-tabs';
 import { ServerFilter } from './server-filter';
 
@@ -135,6 +136,18 @@ async function Schedule({ searchParams }: Pick<PageProps<'/schedule'>, 'searchPa
       )}
 
       {!hidden && servers.length > 0 && <ServerFilter servers={servers} query={filters} />}
+
+      {/* Só o mês publicado vai para o grupo; o filtro por servidor não vale para o arquivo. */}
+      {publishedAt && !pending && masses.some((mass) => !community || mass.communityId === community.id) && (
+        <ExportButtons
+          query={new URLSearchParams({
+            parish: parish.id,
+            ministry: scope.ministry,
+            month,
+            ...(community && { community: community.id }),
+          }).toString()}
+        />
+      )}
 
       {pending ? (
         <HorizonSync key={parish.id} parishId={parish.id} />

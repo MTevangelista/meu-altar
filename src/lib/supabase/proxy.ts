@@ -2,8 +2,9 @@ import { createServerClient } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
 import { SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL } from './env';
 
-// Rotas abertas a quem não fez login.
-const PUBLIC_ROUTES = ['/login', '/sign-up', '/auth', '/invite'];
+// Rotas abertas a quem não fez login. As de "/api" respondem por conta própria: quem baixa um arquivo precisa
+// receber o erro, não a tela de login; e o link do calendário é buscado sem login, com o token.
+const PUBLIC_ROUTES = ['/login', '/sign-up', '/auth', '/invite', '/api/calendar', '/api/schedule'];
 
 function isPublicRoute(pathname: string) {
   return PUBLIC_ROUTES.some((route) => pathname === route || pathname.startsWith(`${route}/`));
