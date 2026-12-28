@@ -1,6 +1,8 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { Suspense } from 'react';
+import { AllVestedBadge, CanceledBadge } from '@/components/mass-badges';
+import { MonthNav } from '@/components/month-nav';
 import {
   cardClassName,
   primaryButtonClassName,
@@ -84,22 +86,7 @@ async function Masses({ searchParams }: Pick<PageProps<'/masses'>, 'searchParams
         </Link>
       </div>
 
-      <nav aria-label="Mês" className="flex items-center justify-between gap-2">
-        <Link href={href(shiftMonth(month, -1))} aria-label="Mês anterior" className={monthArrowClassName}>
-          ‹
-        </Link>
-        <span className="flex flex-col items-center">
-          <strong className="text-[17px]">{formatMonth(month)}</strong>
-          {month !== currentMonth && (
-            <Link href={href(currentMonth)} className="text-xs font-semibold text-accent hover:underline">
-              Voltar ao mês atual
-            </Link>
-          )}
-        </span>
-        <Link href={href(shiftMonth(month, 1))} aria-label="Próximo mês" className={monthArrowClassName}>
-          ›
-        </Link>
-      </nav>
+      <MonthNav month={month} currentMonth={currentMonth} href={(target) => href(target)} />
 
       {filters.length > 1 && (
         <nav aria-label="Comunidade" className="flex flex-wrap gap-2">
@@ -154,9 +141,6 @@ async function Masses({ searchParams }: Pick<PageProps<'/masses'>, 'searchParams
   );
 }
 
-const monthArrowClassName =
-  'flex size-11 items-center justify-center rounded-[10px] border border-line bg-white text-xl hover:bg-line-soft';
-
 // Quem não gerencia a comunidade vê o cartão, mas não abre.
 function MassCard({ mass, canManage }: { mass: Mass; canManage: boolean }) {
   const content = (
@@ -172,16 +156,8 @@ function MassCard({ mass, canManage }: { mass: Mass; canManage: boolean }) {
         </span>
         {(mass.canceled || mass.allVested) && (
           <span className="flex flex-wrap gap-1.5">
-            {mass.canceled && (
-              <span className="rounded-md bg-danger-soft px-2 py-0.5 text-[11px] font-bold tracking-[0.04em] text-danger">
-                CANCELADA
-              </span>
-            )}
-            {mass.allVested && !mass.canceled && (
-              <span className="rounded-md bg-accent px-2 py-0.5 text-[11px] font-bold tracking-[0.04em] text-white">
-                TODOS DE VESTES
-              </span>
-            )}
+            {mass.canceled && <CanceledBadge />}
+            {mass.allVested && !mass.canceled && <AllVestedBadge />}
           </span>
         )}
         {mass.notes && <span className="text-xs leading-relaxed whitespace-pre-line text-muted">{mass.notes}</span>}

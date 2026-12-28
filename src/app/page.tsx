@@ -2,9 +2,14 @@ import Link from 'next/link';
 import { Suspense } from 'react';
 import { signOut } from '@/app/login/actions';
 import { ReceivedInvitations } from '@/app/invitations/received/received-invitations';
+import { AllVestedBadge, CanceledBadge } from '@/components/mass-badges';
+import { cardClassName } from '@/components/ui';
 import { getReceivedInvitations, type ReceivedInvitation } from '@/lib/data/invitation';
+import { getUpcomingMasses } from '@/lib/data/roster';
 import { getSession, type Session } from '@/lib/data/session';
 import { GREETING_ROLE_LABELS, MEMBERSHIP_ROLE_LABELS, MINISTRY_LABELS } from '@/lib/labels';
+import { formatDayHeading, formatTime } from '@/lib/mass';
+import { scheduleHref } from '@/lib/roster';
 
 export default function HomePage() {
   return (
@@ -34,6 +39,9 @@ async function Dashboard() {
   const parishes = [...new Map(session.memberships.map((membership) => [membership.parish.id, membership.parish])).values()];
   const shortcuts = [
     ...(session.isMaster ? [{ href: '/master', title: 'Suporte', description: 'Paróquias que usam o app' }] : []),
+    ...(session.memberships.length > 0 || session.altarServers.length > 0
+      ? [{ href: '/schedule', title: 'Escala', description: 'Quem serve em cada missa do mês' }]
+      : []),
     ...parishes.map((parish) => ({
       href: `/parishes/${parish.id}`,
       title: parishes.length === 1 ? 'Paróquia' : parish.name,
@@ -69,6 +77,8 @@ async function Dashboard() {
       <ReceivedInvitations invitations={invitations} />
 
       {isFirstAccess && <FirstAccess hasInvitations={invitations.length > 0} />}
+
+      {session.altarServers.length > 0 && <UpcomingMasses servers={session.altarServers} />}
 
       {shortcuts.length > 0 && (
         <nav className="grid grid-cols-2 gap-3">
@@ -141,6 +151,54 @@ async function Dashboard() {
         </Link>
       )}
     </>
+  );
+}
+
+// "Minhas próximas missas" (RF-88): as do próprio servidor ou dos dependentes, só dos meses publicados.
+async function UpcomingMasses({ servers }: { servers: Session['altarServers'] }) {
+  const masses = await getUpcomingMasses();
+  // Com mais de uma ficha na conta, cada linha diz de quem é.
+  const showName = servers.length > 1 || !servers[0].isSelf;
+
+  return (
+    <section className="flex flex-col gap-2">
+      <h2 className="text-[13px] font-bold tracking-[0.04em] text-muted">
+        {servers.every((server) => server.isSelf) ? 'MINHAS PRÓXIMAS MISSAS' : 'PRÓXIMAS MISSAS'}
+      </h2>
+      {masses.length === 0 ? (
+        <p className={`${cardClassName} text-sm leading-relaxed text-muted`}>
+          Nenhuma missa marcada por enquanto. Elas aparecem quando a escala do mês é publicada.
+        </p>
+      ) : (
+        <ul className="flex flex-col gap-2">
+          {masses.slice(0, 8).map((mass) => (
+            <li key={`${mass.massId}-${mass.serverId}`}>
+              <Link
+                href={scheduleHref({
+                  parish: mass.parishId,
+                  ministry: mass.ministry,
+                  month: mass.date.slice(0, 7),
+                  server: mass.serverId,
+                })}
+                className={`${cardClassName} flex flex-col gap-1 hover:border-accent/40 hover:bg-line-soft`}
+              >
+                <span className={`text-xs font-bold text-muted ${mass.canceled ? 'line-through' : ''}`}>
+                  {formatDayHeading(mass.date)} · {formatTime(mass.time)} · {mass.communityAbbreviation}
+                </span>
+                <strong className={`text-sm ${mass.canceled ? 'text-muted line-through' : ''}`}>{mass.title ?? 'Missa'}</strong>
+                <span className="text-[13px]">
+                  {showName && `${mass.serverName}: `}
+                  {mass.skills.length > 0 ? mass.skills.join(' / ') : 'presença — de vestes'}
+                </span>
+                {(mass.canceled || mass.allVested) && (
+                  <span className="flex flex-wrap gap-1.5">{mass.canceled ? <CanceledBadge /> : <AllVestedBadge />}</span>
+                )}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }
 

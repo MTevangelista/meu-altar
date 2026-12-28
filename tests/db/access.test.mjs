@@ -255,10 +255,12 @@ describe('rosters', () => {
   });
 
   test('leader of another community cannot edit the main church roster', async () => {
-    const result = await asUser(db, users.paulo, () =>
-      db.query(`update public.roster set assigned_group = 'Seminaristas' where id = $1`, [ids.mainChurchRoster]),
+    await assert.rejects(
+      asUser(db, users.paulo, () =>
+        db.query(`select public.set_roster_group($1, 'ALTAR_SERVERS', null, 'Seminaristas')`, [ids.mainChurchMass]),
+      ),
+      /não pode montar a escala/,
     );
-    assert.equal(result.affectedRows, 0);
   });
 
   test('altar server from another ministry cannot join the altar servers roster', async () => {
