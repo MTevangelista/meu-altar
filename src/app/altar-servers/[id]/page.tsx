@@ -84,6 +84,12 @@ async function AltarServer({ params, searchParams }: PageProps<'/altar-servers/[
   const isMinor = ageOn(server.birthDate) < 18;
   const missingConsent = isMinor && !server.guardians.some((guardian) => guardian.consentAt);
   const otherCommunities = server.otherCommunityOptions.filter((community) => server.otherCommunityIds.includes(community.id));
+  // Continua valendo depois de reativar, enquanto nenhuma conta for ligada ao cadastro.
+  const accountDeleted =
+    isTeam &&
+    server.accountDeletedAt !== null &&
+    !server.hasOwnAccount &&
+    !server.guardians.some((guardian) => guardian.hasAccount);
 
   return (
     <>
@@ -91,10 +97,11 @@ async function AltarServer({ params, searchParams }: PageProps<'/altar-servers/[
 
       {query.saved === '1' && <SuccessAlert>Dados salvos.</SuccessAlert>}
       {query.created === '1' && <SuccessAlert>Servidor cadastrado. Falta definir as habilidades.</SuccessAlert>}
-      {!server.active && (
-        <p role="status" className="rounded-[10px] bg-warning-soft px-3 py-2.5 text-sm text-warning">
-          Cadastro desativado: não entra nas escalas.
-        </p>
+      {(!server.active || accountDeleted) && (
+        <div role="status" className="flex flex-col gap-1 rounded-[10px] bg-warning-soft px-3 py-2.5 text-sm text-warning">
+          {!server.active && <p>Cadastro desativado: não entra nas escalas.</p>}
+          {accountDeleted && <p>A conta ligada a este cadastro foi apagada.</p>}
+        </div>
       )}
 
       <Section title="DADOS" action={editLink}>

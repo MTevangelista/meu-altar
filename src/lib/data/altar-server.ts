@@ -31,6 +31,8 @@ export type AltarServerProfile = {
   hasOwnAccount: boolean;
   isSelf: boolean;
   active: boolean;
+  // Quando a última conta com acesso ao cadastro foi apagada (RF-09).
+  accountDeletedAt: string | null;
   skillsSetAt: string | null;
   // Muda a cada gravação: os formulários se reiniciam quando ela muda.
   version: string;
@@ -60,6 +62,7 @@ type ServerRecord = {
   role: AltarServerRole | null;
   user_id: string | null;
   active: boolean;
+  account_deleted_at: string | null;
   skills_set_at: string | null;
   updated_at: string;
 };
@@ -83,7 +86,7 @@ export async function getAltarServerProfile(id: string): Promise<AltarServerProf
   const serverResult = await supabase
     .from('altar_server')
     .select(
-      'id, parish_id, home_community_id, ministry, full_name, display_name, birth_date, phone, role, user_id, active, skills_set_at, updated_at',
+      'id, parish_id, home_community_id, ministry, full_name, display_name, birth_date, phone, role, user_id, active, account_deleted_at, skills_set_at, updated_at',
     )
     .eq('id', id)
     .maybeSingle();
@@ -141,6 +144,7 @@ export async function getAltarServerProfile(id: string): Promise<AltarServerProf
     hasOwnAccount: server.user_id !== null,
     isSelf: server.user_id !== null && server.user_id === userId,
     active: server.active,
+    accountDeletedAt: server.account_deleted_at,
     skillsSetAt: server.skills_set_at,
     version: server.updated_at,
     homeCommunity: parishCommunities.find((community) => community.id === server.home_community_id) ?? null,

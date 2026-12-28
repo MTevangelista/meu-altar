@@ -44,8 +44,8 @@ function isTeamFor(session: Session, server: AltarServerRow): boolean {
 function ServerRow({ server }: { server: AltarServerRow }) {
   const age = ageOn(server.birth_date);
   return (
-    <li className="border-b border-line-soft last:border-b-0">
-      <Link href={`/altar-servers/${server.id}`} className="-mx-3.5 flex items-center gap-3 px-3.5 py-3 hover:bg-line-soft">
+    <li className="group border-b border-line-soft last:border-b-0">
+      <Link href={`/altar-servers/${server.id}`} className="-mx-3.5 flex items-center gap-3 px-3.5 py-3 group-first:rounded-t-[11px] group-last:rounded-b-[11px] hover:bg-line-soft">
         <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-accent-soft text-xs font-bold text-accent">
           {initials(server.display_name)}
         </span>
