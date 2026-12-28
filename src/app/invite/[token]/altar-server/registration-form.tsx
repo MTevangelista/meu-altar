@@ -1,7 +1,12 @@
 'use client';
 
-import { useEffect, useId, useState, useTransition } from 'react';
+import { useCallback, useId, useState, useTransition } from 'react';
+import { AvailabilityGrid } from '@/components/availability-grid';
+import { DisplayNameField, useDisplayNameConflict } from '@/components/display-name-field';
+import { GuardianFields } from '@/components/guardian-fields';
 import { PhoneInput } from '@/components/phone-input';
+import { RolePicker } from '@/components/role-picker';
+import { ToggleChips } from '@/components/toggle-chips';
 import {
   ErrorAlert,
   Field,
@@ -15,17 +20,14 @@ import {
   suggestDisplayName,
   type RegistrationPayload,
 } from '@/lib/altar-server-registration';
+import { availabilitySlots } from '@/lib/availability';
 import { ageOn, formatPhone, initials } from '@/lib/format';
 import {
   ALTAR_SERVER_ROLE_LABELS,
   ALTAR_SERVER_TITLES,
   MINISTRY_LABELS,
-  SHIFT_LABELS,
-  WEEKDAY_INITIALS,
-  WEEKDAY_NAMES,
   type AltarServerRole,
   type Ministry,
-  type Shift,
 } from '@/lib/labels';
 import { checkDisplayName, registerAltarServer } from './actions';
 
@@ -42,9 +44,6 @@ type Props = {
 
 type GuardianDraft = { key: number; name: string; phone: string; relationship: string; isAccountHolder: boolean };
 
-const SHIFTS = Object.keys(SHIFT_LABELS) as Shift[];
-const RELATIONSHIPS = ['Mãe', 'Pai', 'Avó', 'Avô', 'Tia', 'Tio', 'Irmã', 'Irmão', 'Responsável legal', 'Outro'];
-
 export function RegistrationForm({ token, ministry, parishName, homeCommunity, otherCommunities, account }: Props) {
   const formId = useId();
   const [step, setStep] = useState<1 | 2 | 3>(1);
@@ -55,7 +54,6 @@ export function RegistrationForm({ token, ministry, parishName, homeCommunity, o
   const [isSelf, setIsSelf] = useState(false);
   const [fullName, setFullName] = useState('');
   const [displayName, setDisplayName] = useState('');
-  const [nameCheck, setNameCheck] = useState<{ name: string; conflict: string | null }>({ name: '', conflict: null });
   const [birthDate, setBirthDate] = useState('');
   const [phone, setPhone] = useState('');
   const [guardians, setGuardians] = useState<GuardianDraft[]>([
@@ -75,24 +73,9 @@ export function RegistrationForm({ token, ministry, parishName, homeCommunity, o
   const suggestion = suggestDisplayName(fullName);
   const needsRole = ministry === 'ALTAR_SERVERS';
   const firstName = (displayName || fullName).trim().split(/\s+/)[0] || 'servidor';
-  // Só vale a resposta da checagem do nome que está digitado agora.
-  const displayNameConflict =
-    hasFirstAndLastName(displayName) && nameCheck.name === displayName ? nameCheck.conflict : null;
+  const checkName = useCallback((name: string) => checkDisplayName(token, name), [token]);
+  const displayNameConflict = useDisplayNameConflict(displayName, checkName);
   const visibleGuardians = isSelf ? guardians.filter((guardian) => !guardian.isAccountHolder) : guardians;
-
-  // Confere o nome na escala enquanto digita (RF-68), com uma pequena espera.
-  useEffect(() => {
-    if (!hasFirstAndLastName(displayName)) return;
-    let canceled = false;
-    const timer = setTimeout(async () => {
-      const conflict = await checkDisplayName(token, displayName);
-      if (!canceled) setNameCheck({ name: displayName, conflict });
-    }, 350);
-    return () => {
-      canceled = true;
-      clearTimeout(timer);
-    };
-  }, [displayName, token]);
 
   function updateGuardian(key: number, changes: Partial<GuardianDraft>) {
     setGuardians((current) => current.map((guardian) => (guardian.key === key ? { ...guardian, ...changes } : guardian)));
@@ -113,8 +96,7 @@ export function RegistrationForm({ token, ministry, parishName, homeCommunity, o
     setOtherCommunityIds((current) => (current.includes(id) ? current.filter((item) => item !== id) : [...current, id]));
   }
 
-  function toggleAvailability(weekday: number, shift: Shift) {
-    const key = `${weekday}-${shift}`;
+  function toggleAvailability(key: string) {
     setAvailability((current) => {
       const next = new Set(current);
       if (next.has(key)) next.delete(key);
@@ -169,10 +151,7 @@ export function RegistrationForm({ token, ministry, parishName, homeCommunity, o
       phone: phone.trim(),
       role: needsRole ? role : null,
       other_community_ids: otherCommunityIds,
-      availability: [...availability].map((key) => {
-        const [weekday, shift] = key.split('-');
-        return { weekday: Number(weekday), shift: shift as Shift };
-      }),
+      availability: availabilitySlots(availability),
       guardians: visibleGuardians.map((guardian) => ({
         name: guardian.name.trim(),
         phone: guardian.phone.trim(),
@@ -252,35 +231,7 @@ export function RegistrationForm({ token, ministry, parishName, homeCommunity, o
             />
           </Field>
 
-          <div className="flex flex-col gap-1.5">
-            <Field label="Nome na escala · nome e sobrenome">
-              <input
-                value={displayName}
-                onChange={(event) => setDisplayName(event.target.value)}
-                placeholder={suggestion || 'Ex.: Lucas Silva'}
-                autoComplete="off"
-                aria-invalid={Boolean(displayNameConflict)}
-                className={inputClassName}
-              />
-            </Field>
-            {displayNameConflict ? (
-              <p className="rounded-[10px] bg-warning-soft px-3 py-2 text-xs leading-relaxed text-warning">
-                Já existe <strong>{displayNameConflict}</strong> na paróquia, e os dois ficariam iguais na escala. Use outro
-                sobrenome.
-              </p>
-            ) : (
-              <p className="text-xs leading-relaxed text-muted">É assim que o nome aparece na escala impressa.</p>
-            )}
-            {suggestion && hasFirstAndLastName(suggestion) && suggestion !== displayName.trim() && (
-              <button
-                type="button"
-                onClick={() => setDisplayName(suggestion)}
-                className="self-start rounded-full border border-field bg-white px-3 py-1 text-xs font-semibold hover:bg-line-soft"
-              >
-                Usar “{suggestion}”
-              </button>
-            )}
-          </div>
+          <DisplayNameField value={displayName} onChange={setDisplayName} suggestion={suggestion} conflict={displayNameConflict} />
 
           <div className="grid grid-cols-2 gap-3">
             <Field label="Nascimento">
@@ -297,45 +248,13 @@ export function RegistrationForm({ token, ministry, parishName, homeCommunity, o
               <span className="text-xs text-muted">{isSelf ? 'opcional' : 'obrigatório para menores'}</span>
             </div>
             {visibleGuardians.map((guardian) => (
-              <div key={guardian.key} className="flex flex-col gap-2.5 rounded-xl border border-line bg-white p-3">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-muted">
-                    {guardian.isAccountHolder ? 'VOCÊ (DONO DESTA CONTA)' : isSelf ? 'CONTATO' : 'OUTRO RESPONSÁVEL'}
-                  </span>
-                  {!guardian.isAccountHolder && (
-                    <button type="button" onClick={() => removeGuardian(guardian.key)} className="text-xs font-semibold text-danger hover:underline">
-                      Remover
-                    </button>
-                  )}
-                </div>
-                <input
-                  aria-label="Nome do responsável"
-                  placeholder="Nome"
-                  value={guardian.name}
-                  onChange={(event) => updateGuardian(guardian.key, { name: event.target.value })}
-                  className={inputClassName}
-                />
-                <div className="grid grid-cols-2 gap-2.5">
-                  <PhoneInput
-                    aria-label="Telefone do responsável"
-                    value={guardian.phone}
-                    onValueChange={(phone) => updateGuardian(guardian.key, { phone })}
-                  />
-                  <select
-                    aria-label="Parentesco"
-                    value={guardian.relationship}
-                    onChange={(event) => updateGuardian(guardian.key, { relationship: event.target.value })}
-                    className={inputClassName}
-                  >
-                    <option value="">Parentesco</option>
-                    {RELATIONSHIPS.map((relationship) => (
-                      <option key={relationship} value={relationship}>
-                        {relationship}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
+              <GuardianFields
+                key={guardian.key}
+                title={guardian.isAccountHolder ? 'VOCÊ (DONO DESTA CONTA)' : isSelf ? 'CONTATO' : 'OUTRO RESPONSÁVEL'}
+                guardian={guardian}
+                onChange={(changes) => updateGuardian(guardian.key, changes)}
+                onRemove={guardian.isAccountHolder ? undefined : () => removeGuardian(guardian.key)}
+              />
             ))}
             <button type="button" onClick={addGuardian} className="self-start text-sm font-semibold text-accent hover:underline">
               + Adicionar {isSelf ? 'contato' : 'responsável'}
@@ -360,50 +279,12 @@ export function RegistrationForm({ token, ministry, parishName, homeCommunity, o
             <span className="text-[11px] text-muted">definida no convite</span>
           </div>
 
-          {needsRole && (
-            <fieldset className="flex flex-col gap-1.5">
-              <legend className="mb-1.5 text-[13px] font-semibold">Cargo</legend>
-              <div className="grid grid-cols-2 gap-2">
-                {(Object.keys(ALTAR_SERVER_ROLE_LABELS) as AltarServerRole[]).map((value) => (
-                  <button
-                    key={value}
-                    type="button"
-                    aria-pressed={role === value}
-                    onClick={() => setRole(value)}
-                    className={`h-11 rounded-[10px] border text-sm font-semibold ${
-                      role === value ? 'border-accent bg-accent text-white' : 'border-field bg-white hover:bg-line-soft'
-                    }`}
-                  >
-                    {ALTAR_SERVER_ROLE_LABELS[value]}
-                  </button>
-                ))}
-              </div>
-              <span className="text-xs text-muted">Se precisar, a coordenação pode corrigir depois.</span>
-            </fieldset>
-          )}
+          {needsRole && <RolePicker value={role} onChange={setRole} hint="Se precisar, a coordenação pode corrigir depois." />}
 
           {otherCommunities.length > 0 && (
             <fieldset className="flex flex-col gap-1.5">
               <legend className="mb-1.5 text-[13px] font-semibold">Também posso servir em</legend>
-              <div className="flex flex-wrap gap-2">
-                {otherCommunities.map((community) => {
-                  const selected = otherCommunityIds.includes(community.id);
-                  return (
-                    <button
-                      key={community.id}
-                      type="button"
-                      aria-pressed={selected}
-                      onClick={() => toggleCommunity(community.id)}
-                      className={`rounded-full border px-3 py-1.5 text-[13px] font-semibold ${
-                        selected ? 'border-accent bg-accent-soft text-accent' : 'border-field bg-white hover:bg-line-soft'
-                      }`}
-                    >
-                      {selected && '✓ '}
-                      {community.name}
-                    </button>
-                  );
-                })}
-              </div>
+              <ToggleChips options={otherCommunities} selected={new Set(otherCommunityIds)} onToggle={toggleCommunity} />
             </fieldset>
           )}
 
@@ -413,36 +294,7 @@ export function RegistrationForm({ token, ministry, parishName, homeCommunity, o
 
           <fieldset className="flex flex-col gap-2">
             <legend className="mb-1.5 text-[13px] font-semibold">Disponibilidade na semana</legend>
-            <div className="grid grid-cols-[4.5rem_repeat(7,minmax(0,1fr))] gap-1 text-center">
-              <span />
-              {WEEKDAY_INITIALS.map((letter, weekday) => (
-                <span key={weekday} className="text-xs font-bold text-muted" title={WEEKDAY_NAMES[weekday]}>
-                  {letter}
-                </span>
-              ))}
-              {SHIFTS.map((shift) => (
-                <div key={shift} className="contents">
-                  <span className="self-center text-left text-xs font-semibold">{SHIFT_LABELS[shift]}</span>
-                  {WEEKDAY_NAMES.map((weekdayName, weekday) => {
-                    const selected = availability.has(`${weekday}-${shift}`);
-                    return (
-                      <button
-                        key={weekday}
-                        type="button"
-                        aria-pressed={selected}
-                        aria-label={`${weekdayName}, ${SHIFT_LABELS[shift]}`}
-                        onClick={() => toggleAvailability(weekday, shift)}
-                        className={`h-10 rounded-lg border text-sm font-bold ${
-                          selected ? 'border-accent bg-accent text-white' : 'border-field bg-white text-transparent hover:bg-accent-soft'
-                        }`}
-                      >
-                        ✓
-                      </button>
-                    );
-                  })}
-                </div>
-              ))}
-            </div>
+            <AvailabilityGrid selected={availability} onToggle={toggleAvailability} />
           </fieldset>
 
           <div className="grid grid-cols-2 gap-3">

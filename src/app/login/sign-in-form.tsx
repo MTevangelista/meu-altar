@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useActionState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { ResendConfirmation } from '@/components/resend-confirmation';
-import { ErrorAlert, GoogleIcon, inputClassName, primaryButtonClassName } from '@/components/ui';
+import { ErrorAlert, GoogleIcon, inputClassName, primaryButtonClassName, SuccessAlert } from '@/components/ui';
 import { signInWithEmail, signInWithGoogle, type SignInState } from './actions';
 
 export function SignInForm() {
@@ -13,9 +13,11 @@ export function SignInForm() {
   const externalError = searchParams.get('error');
   const [state, signIn, isPending] = useActionState<SignInState, FormData>(signInWithEmail, {});
   const error = state.error ?? externalError;
+  const accountDeleted = searchParams.get('deleted') === '1';
 
   return (
     <div className="flex flex-col gap-4">
+      {accountDeleted && !error && <SuccessAlert>Sua conta foi apagada.</SuccessAlert>}
       {error && (
         <ErrorAlert>{error}</ErrorAlert>
       )}

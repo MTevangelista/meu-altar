@@ -1,6 +1,6 @@
 # Meu Altar — Documento de Requisitos
 
-> Versão 0.4 · 27/12/2026 — cadastro aberto: cada pessoa cria a sua paróquia (ver Q33 a Q36)
+> Versão 0.6 · 28/12/2026 — cadastro direto só para maiores de 18 anos e exclusão da própria conta. Antes: cadastro direto pela equipe e remoção de responsável sem conta; cadastro aberto: cada pessoa cria a sua paróquia (ver Q33 a Q36)
 > As decisões (e as poucas premissas ainda a confirmar, marcadas com ⏳) estão em [02-duvidas-e-sugestoes.md](02-duvidas-e-sugestoes.md).
 > Referência real usada: escala dos Servidores do Altar da Paróquia Nossa Senhora de Fátima, dezembro/2026 (ver seção 9).
 
@@ -83,6 +83,7 @@ flowchart TD
 | RF-06 | O convite expira (sugestão: 7 dias) e pode ser **reenviado** ou **cancelado** por quem convidou. |
 | RF-07 | O e-mail do formulário vem do convite. Se o convidado usar Google, o e-mail da conta Google deve ser o mesmo do convite. |
 | RF-08 | Se o e-mail convidado já tem conta, o convite apenas adiciona um novo vínculo (não cria conta nova). |
+| RF-09 | **Apagar a própria conta**, pelo app, com confirmação e sem volta. Saem o login, o perfil, os vínculos e os convites enviados e recebidos. O cadastro de servidor (próprio ou de dependente) **continua na paróquia**, só sem acesso; nome e telefone do responsável ficam como contato. O único Admin de uma paróquia com mais gente precisa convidar outro antes; a última pessoa apaga a paróquia junto (RF-27a), depois de um aviso. A conta Master não é apagada pelo app. |
 
 ### 4.2 Conta Master
 
@@ -146,6 +147,8 @@ flowchart TD
 
 **Convite:** coordenador ou liderança informa a comunidade e o e-mail do **responsável** ou do **próprio servidor** (se for maior de idade).
 
+**Sem convite (só maiores de 18 anos):** Admin, coordenação da pastoral e liderança da comunidade também cadastram o servidor adulto direto na lista (RF-65b). Menores entram apenas por convite.
+
 **Cadastro:**
 
 - **Foto de perfil** (opcional)
@@ -170,10 +173,12 @@ flowchart TD
 | RF-62a | Comunidades onde pode servir e disponibilidade podem ser editadas pelo servidor/responsável e por coordenação/liderança. |
 | RF-67 | **Foto de perfil:** opcional, enviada no cadastro ou depois pelo servidor/responsável (trocar ou remover a qualquer momento). Sem foto, o sistema mostra as **iniciais** do nome (ex.: "LS"). A foto só é visível para usuários logados da mesma paróquia, e foto de menor exige o consentimento do responsável (LGPD). A imagem é reduzida e recortada em quadrado no envio. |
 | RF-68 | **Nome na escala sem ambiguidade:** o campo pede **nome e sobrenome** (pelo menos duas palavras) e sugere um a partir do nome completo (ex.: "Lucas Silva"). Ao digitar, o sistema verifica se já existe servidor da mesma pastoral na paróquia com o mesmo nome na escala (ignorando acentos e maiúsculas). Se existir, mostra um alerta e não deixa continuar até o nome ficar diferente. Coordenação e liderança também podem editar o nome na escala. |
-| RF-66 | **Funções de cerimoniário** (Cerimoniário Principal, Aux. Ambão, Aux. Credência, Aux. Coroinhas) só podem ser atribuídas a quem tem cargo **Cerimoniário**. O cerimoniário pode receber também qualquer função de coroinha. |
-| RF-63 | Servidor pode ser desativado (afastado) sem perder o histórico de escalas. |
+| RF-66 | **Funções de cerimoniário** (Cerimoniário Principal, Aux. Ambão, Aux. Credência, Aux. Coroinhas) só podem ser atribuídas a quem tem cargo **Cerimoniário**. O cerimoniário pode receber também qualquer função de coroinha. Se o cargo mudar para Coroinha, as funções de cerimoniário são removidas na mesma gravação, com aviso na tela; sem nenhuma outra habilidade, o servidor volta para "Aguardando habilidades". |
+| RF-63 | Servidor pode ser desativado (afastado) sem perder o histórico de escalas, e reativado depois. Só quem gerencia o servidor (Admin, coordenação da pastoral, liderança da comunidade de origem) faz isso, com confirmação. Desativado, ele sai da lista de ativos (há uma lista à parte), deixa de contar como pessoa da paróquia (RF-27a) e o responsável só vê o aviso de cadastro desativado. |
 | RF-64 | Cada pastoral tem uma lista padrão de habilidades, e o coordenador pode **adicionar habilidades extras** para a sua paróquia. |
-| RF-65 | Ao registrar dados de menor, o sistema registra o **consentimento do responsável** (LGPD). |
+| RF-65 | Ao registrar dados de menor, o sistema registra o **consentimento do responsável** (LGPD). Cada responsável autoriza por si: se uma correção da data de nascimento tornar o servidor menor, quem tem conta autoriza ao abrir a edição. A equipe não consente por ninguém: responsável informado por ela entra sem autorização, e a ficha avisa que falta. |
+| RF-65a | Pela ficha, não se remove responsável que **tem conta** ligada ao servidor; o nome e o telefone podem ser corrigidos. Quem **não tem conta** pode ser removido, mesmo já tendo consentido (a autorização dessa pessoa sai junto), desde que um servidor menor continue com pelo menos um responsável (RN-08). |
+| RF-65b | **Cadastro direto pela equipe, só para maiores de 18 anos:** quem gerencia a comunidade (Admin, coordenação da pastoral, liderança da própria comunidade) cadastra um servidor adulto sem convite, em comunidade ativa. O servidor nasce sem conta e sem habilidades ("Aguardando habilidades"), com contatos de emergência opcionais. Menor é recusado: entra por convite, com a autorização do responsável. Um cadastro sem responsável com conta ou autorização também não pode ter a data corrigida para menor. **Ainda não é possível** ligar depois uma conta a esse cadastro: um convite de servidor cria um cadastro novo. |
 
 **Habilidades padrão:**
 
@@ -248,6 +253,7 @@ flowchart TD
 | Editar paróquia e comunidades | ✅ suporte | ✅ | ✅ | — | — |
 | Convidar/remover liderança | — | ✅ | ✅ pastoral | — | — |
 | Convidar servidor | — | ✅ | ✅ pastoral | ✅ comunidade | — |
+| Cadastrar servidor adulto direto, sem convite | — | ✅ | ✅ pastoral | ✅ comunidade | — |
 | CRUD de missas | — | ✅ | ✅ | ✅ comunidade | — |
 | Criar/editar escala | — | ✅ | ✅ pastoral | ✅ pastoral + comunidade | — |
 | Ver escalas (mês atual e anteriores) | — | ✅ todas | ✅ pastoral | ✅ pastoral | ✅ publicadas da pastoral |
@@ -255,8 +261,9 @@ flowchart TD
 | Marcar escala da comunidade como pronta | — | ✅ | ✅ | ✅ comunidade | — |
 | Publicar escala paroquial do mês | — | ✅ | ✅ pastoral | — | — |
 | Ver resumo/estatísticas por função | — | ✅ | ✅ | ✅ | ✅ próprio / dependentes |
-| Editar disponibilidade | — | — | ✅ | ✅ | ✅ própria / dependentes |
-| Definir habilidades e corrigir cargo do servidor | — | ✅ | ✅ | ✅ comunidade | — |
+| Editar dados do servidor (nome, nascimento, telefone, responsáveis, comunidades e disponibilidade) | — | ✅ | ✅ pastoral | ✅ comunidade | ✅ próprios / dependentes |
+| Desativar e reativar servidor | — | ✅ | ✅ pastoral | ✅ comunidade | — |
+| Definir habilidades e corrigir cargo do servidor | — | ✅ | ✅ pastoral | ✅ comunidade | — |
 | Confirmar presença / avisar ausência / pedir troca | — | — | — | — | ✅ própria / dependentes |
 | Aprovar troca | — | ✅ | ✅ | ✅ comunidade | — |
 
@@ -274,12 +281,12 @@ flowchart TD
 | RN-05 | O último coordenador de uma pastoral pode sair; a pastoral aparece "sem coordenação" na página da paróquia para o Admin convidar outro. Lideranças continuam trabalhando. |
 | RN-06 | Toda paróquia tem pelo menos um Admin ativo. |
 | RN-07 | Convite é de uso único, expira e fica preso ao e-mail convidado. |
-| RN-08 | Servidor menor de 18 anos precisa de pelo menos um responsável. |
+| RN-08 | Servidor menor de 18 anos precisa de pelo menos um responsável: o cadastro por convite exige, o cadastro direto não aceita menor e o último responsável não pode ser removido. |
 | RN-09 | Na escala, o servidor deve pertencer à pastoral da escala e à paróquia (de qualquer comunidade dela). |
 | RN-10 | Um servidor aparece no máximo uma vez por escala; funções acumuladas ficam na mesma linha. |
 | RN-11 | A sigla da comunidade é única dentro da paróquia. |
 | RN-11a | O nome na escala do servidor tem nome e sobrenome e é único por pastoral dentro da paróquia. |
-| RN-12 | Nada é excluído de verdade quando tem histórico (servidor, comunidade, missa com escala): usa-se desativação. |
+| RN-12 | Nada é excluído de verdade quando tem histórico (servidor, comunidade, missa com escala): usa-se desativação. As exceções são a paróquia sem ninguém (RF-27a) e a própria conta (RF-09): o que ela criou continua, sem autor. |
 | RN-13 | Toda ação de vincular/desvincular/remover/aprovar fica registrada (quem, quando). |
 
 ---
@@ -513,7 +520,7 @@ erDiagram
 
 1. **Primeiro uso:** a pessoa cria a conta (senha ou Google) → escolhe **Criar minha paróquia** → informa os dados e as comunidades com siglas → vira Admin. Quem escolhe **Fui convidado** vê os convites do seu e-mail e continua por eles.
 2. **Outras pastorais:** o Admin convida o coordenador dos Leitores → ele aceita e já entra na paróquia.
-3. **Montar a equipe:** Admin e coordenadores convidam coordenadores e lideranças → lideranças convidam servidores/responsáveis → servidores informam habilidades e disponibilidade.
+3. **Montar a equipe:** Admin e coordenadores convidam coordenadores e lideranças → lideranças convidam servidores/responsáveis (ou cadastram direto os adultos que não vão usar o app) → no cadastro informa-se a disponibilidade → a equipe define as habilidades.
 4. **Missas:** Admin/coordenador cadastra a agenda recorrente do mês e as celebrações especiais (solenidades, Todos de Vestes).
 5. **Escala:** no dia 20, coordenadores, Admins e lideranças recebem o lembrete do mês seguinte → a liderança de cada comunidade abre o mês → para cada missa escolhe servidores (filtrados por habilidade, comunidade e disponibilidade, ordenados por quem fez menos aquela função) e funções → marca a escala da comunidade como **pronta** → coordenadores/Admins acompanham no painel quais comunidades faltam → quando todas estão prontas, o coordenador ou Admin **publica a escala paroquial** → servidores recebem e-mail → exporta PDF/imagem para o WhatsApp.
 6. **Servidor/responsável:** abre o app → vê "Minhas próximas missas", a escala do mês, meses anteriores e o resumo de quantas vezes serviu em cada função.
