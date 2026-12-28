@@ -1,12 +1,12 @@
 'use server';
 
 import { redirect } from 'next/navigation';
-import { translateAuthError } from '@/lib/auth-errors';
+import { isEmailNotConfirmed, translateAuthError } from '@/lib/auth-errors';
 import { safePath } from '@/lib/safe-path';
 import { getSiteUrl } from '@/lib/site-url';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 
-export type SignInState = { error?: string; email?: string };
+export type SignInState = { error?: string; email?: string; needsConfirmation?: boolean };
 
 export async function signInWithEmail(_previous: SignInState, formData: FormData): Promise<SignInState> {
   const email = String(formData.get('email') ?? '').trim().toLowerCase();
@@ -18,7 +18,7 @@ export async function signInWithEmail(_previous: SignInState, formData: FormData
   const supabase = await createServerSupabaseClient();
   const { error } = await supabase.auth.signInWithPassword({ email, password });
   if (error) {
-    return { error: translateAuthError(error.message), email };
+    return { error: translateAuthError(error.message), email, needsConfirmation: isEmailNotConfirmed(error.message) };
   }
   redirect(safePath(String(formData.get('next') ?? '')));
 }

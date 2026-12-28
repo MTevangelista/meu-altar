@@ -143,7 +143,7 @@ export function ParishForm(props: Props) {
                     <button
                       type="button"
                       onClick={() => setCommunities((rows) => rows.filter((item) => item.key !== row.key))}
-                      className="text-xs font-semibold text-muted"
+                      className="text-xs font-semibold text-muted hover:underline"
                     >
                       Remover
                     </button>
@@ -180,7 +180,7 @@ export function ParishForm(props: Props) {
               setCommunities((rows) => [...rows, { key: nextKey, name: '', abbreviation: '', abbreviationEdited: false }]);
               setNextKey((key) => key + 1);
             }}
-            className="h-10 rounded-[10px] border border-dashed border-field text-sm font-semibold text-accent"
+            className="h-10 rounded-[10px] border border-dashed border-field text-sm font-semibold text-accent hover:bg-accent-soft"
           >
             + Adicionar comunidade
           </button>
@@ -205,7 +205,7 @@ export function ParishForm(props: Props) {
       )}
 
       <details open={props.mode === 'edit'} className="rounded-xl border border-line bg-white p-3">
-        <summary className="cursor-pointer text-[13px] font-semibold text-accent">Bairro, diocese e forania (opcional)</summary>
+        <summary className="cursor-pointer text-[13px] font-semibold text-accent hover:underline">Bairro, diocese e forania (opcional)</summary>
         <div className="mt-3 flex flex-col gap-3">
           <Field label="Bairro">
             <input

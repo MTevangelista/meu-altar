@@ -33,3 +33,19 @@ export function initials(name: string): string {
   if (words.length === 0) return '?';
   return (words[0][0] + (words.length > 1 ? words[1][0] : '')).toUpperCase();
 }
+
+// "21973852432" → "(21) 97385-2432". Aceita número incompleto (formata enquanto digita) e tira o +55.
+export function formatPhone(value: string): string {
+  let digits = value.replace(/\D/g, '');
+  if (digits.length > 11 && digits.startsWith('55')) digits = digits.slice(2);
+  digits = digits.slice(0, 11);
+  if (digits.length === 0) return '';
+  if (digits.length <= 2) return `(${digits}`;
+
+  const area = digits.slice(0, 2);
+  const number = digits.slice(2);
+  if (number.length <= 4) return `(${area}) ${number}`;
+  // Celular tem 9 números depois do DDD; fixo tem 8.
+  const split = number.length === 9 ? 5 : 4;
+  return `(${area}) ${number.slice(0, split)}-${number.slice(split)}`;
+}

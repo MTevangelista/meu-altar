@@ -1,13 +1,13 @@
 'use server';
 
 import { redirect } from 'next/navigation';
-import { translateAuthError } from '@/lib/auth-errors';
+import { isEmailNotConfirmed, translateAuthError } from '@/lib/auth-errors';
 import { getInvitation } from '@/lib/data/invitation';
 import { signUpWithEmail, type SignUpResult } from '@/lib/sign-up';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 import { rpcErrorMessage } from '@/lib/rpc-error';
 
-export type InviteAuthState = SignUpResult;
+export type InviteAuthState = SignUpResult & { needsConfirmation?: boolean };
 export type AcceptState = { error?: string };
 
 async function pendingInvitation(token: string) {
@@ -37,7 +37,7 @@ export async function signInForInvitation(_previous: InviteAuthState, formData: 
 
   const supabase = await createServerSupabaseClient();
   const { error } = await supabase.auth.signInWithPassword({ email: invitation.email, password });
-  if (error) return { error: translateAuthError(error.message) };
+  if (error) return { error: translateAuthError(error.message), needsConfirmation: isEmailNotConfirmed(error.message) };
   redirect(`/invite/${token}`);
 }
 

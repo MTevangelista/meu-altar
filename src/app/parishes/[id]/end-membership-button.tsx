@@ -10,9 +10,11 @@ type Props = {
   warning: string;
   // true = a própria pessoa sai (RF-26, RF-51); false = remove outra pessoa da equipe (RF-23, RF-24)
   leaving: boolean;
+  // true = a última pessoa sai e a paróquia é apagada (RF-27a)
+  deletesParish?: boolean;
 };
 
-export function EndMembershipButton({ membershipId, label, warning, leaving }: Props) {
+export function EndMembershipButton({ membershipId, label, warning, leaving, deletesParish = false }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
 
@@ -26,11 +28,11 @@ export function EndMembershipButton({ membershipId, label, warning, leaving }: P
           if (!confirm(warning)) return;
           setError(null);
           startTransition(async () => {
-            const result = await endMembership(membershipId, leaving);
+            const result = await endMembership(membershipId, leaving, deletesParish);
             if (result?.error) setError(result.error);
           });
         }}
-        className={`font-semibold text-danger disabled:opacity-60 ${leaving ? 'py-1 text-[13px]' : 'px-1.5 text-xs'}`}
+        className={`font-semibold text-danger hover:underline disabled:opacity-60 ${leaving ? 'py-1 text-[13px]' : 'px-1.5 text-xs'}`}
       >
         {isPending ? (leaving ? 'Saindo…' : 'Removendo…') : label}
       </button>

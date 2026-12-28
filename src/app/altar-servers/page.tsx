@@ -97,7 +97,7 @@ async function AltarServers() {
         <section className={`${cardClassName} flex flex-col gap-2 text-sm leading-relaxed`}>
           <p className="font-semibold">Nenhum servidor cadastrado ainda.</p>
           <p className="text-muted">Envie convites: o servidor (ou o responsável) preenche o cadastro pelo link.</p>
-          <Link href="/invitations" className="mt-1 self-start font-semibold text-accent">
+          <Link href="/invitations" className="mt-1 self-start font-semibold text-accent hover:underline">
             Ir para convites →
           </Link>
         </section>

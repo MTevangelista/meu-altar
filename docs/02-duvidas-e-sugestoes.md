@@ -270,7 +270,7 @@ No modelo anterior tudo dependia do Master: convite, autorização e código. Is
 ### Q34
 **O que pode quem cria a paróquia?**
 
-- **Decisão:** ✅ Vira **Admin de Paróquia** e cuida de tudo nela, inclusive convidar e remover coordenadores e outros Admins. Pode também coordenar uma pastoral. O último Admin não pode sair.
+- **Decisão:** ✅ Vira **Admin de Paróquia** e cuida de tudo nela, inclusive convidar e remover coordenadores e outros Admins. Pode também coordenar uma pastoral. O último Admin não pode sair enquanto houver outra pessoa na paróquia; se ele for a última pessoa, a paróquia é apagada quando ele sai.
 
 ### Q35
 **Para que serve o Master agora?**

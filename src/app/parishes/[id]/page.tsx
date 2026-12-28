@@ -63,7 +63,7 @@ async function Parish({ params, searchParams }: PageProps<'/parishes/[id]'>) {
   if (!/^[0-9a-f-]{36}$/.test(id)) notFound();
 
   const supabase = await createServerSupabaseClient();
-  const [parishResult, communitiesResult, teamResult, uncoordinatedResult] = await Promise.all([
+  const [parishResult, communitiesResult, teamResult, uncoordinatedResult, lastPersonResult] = await Promise.all([
     // As políticas RLS só devolvem a paróquia para quem faz parte dela (ou para o Master).
     supabase.from('parish').select('id, name, state, city, neighborhood, diocese, deanery').eq('id', id).maybeSingle(),
     supabase
@@ -81,6 +81,7 @@ async function Parish({ params, searchParams }: PageProps<'/parishes/[id]'>) {
       .order('ministry')
       .order('started_at'),
     supabase.rpc('ministries_without_coordinator', { p_parish_id: id }),
+    supabase.rpc('is_last_person', { p_parish_id: id }),
   ]);
   const parish = parishResult.data as ParishRow | null;
   if (!parish) notFound();
@@ -91,9 +92,10 @@ async function Parish({ params, searchParams }: PageProps<'/parishes/[id]'>) {
   const communities = (communitiesResult.data ?? []) as CommunityRow[];
   const team = (teamResult.data ?? []) as unknown as TeamRow[];
   const uncoordinated = (uncoordinatedResult.data ?? []) as Ministry[];
-  // O último Admin não sai: a paróquia ficaria sem ninguém para cuidar dela (a RPC também recusa).
+  // O último Admin só sai se não houver mais ninguém, e aí a paróquia é apagada (a RPC confere as duas regras).
+  const isLastPerson = lastPersonResult.data === true;
   const isOnlyAdmin = isAdmin && team.filter((row) => row.role === 'PARISH_ADMIN').length === 1;
-  const leavable = mine.filter((membership) => membership.role !== 'PARISH_ADMIN' || !isOnlyAdmin);
+  const leavable = mine.filter((membership) => membership.role !== 'PARISH_ADMIN' || !isOnlyAdmin || isLastPerson);
   const inviteHref = `/invitations?context=${parishContextKey(id)}`;
 
   return (
@@ -118,7 +120,7 @@ async function Parish({ params, searchParams }: PageProps<'/parishes/[id]'>) {
         <div className="flex items-baseline justify-between">
           <h2 className={sectionTitleClassName}>DADOS</h2>
           {canEdit && (
-            <Link href={`/parishes/${id}/edit`} className="text-[13px] font-semibold text-accent">
+            <Link href={`/parishes/${id}/edit`} className="text-[13px] font-semibold text-accent hover:underline">
               Editar
             </Link>
           )}
@@ -143,7 +145,7 @@ async function Parish({ params, searchParams }: PageProps<'/parishes/[id]'>) {
         <div className="flex items-baseline justify-between">
           <h2 className={sectionTitleClassName}>EQUIPE</h2>
           {(isAdmin || session.isMaster) && (
-            <Link href={inviteHref} className="text-[13px] font-semibold text-accent">
+            <Link href={inviteHref} className="text-[13px] font-semibold text-accent hover:underline">
               {isAdmin ? 'Convidar' : 'Convidar Admin'}
             </Link>
           )}
@@ -158,7 +160,7 @@ async function Parish({ params, searchParams }: PageProps<'/parishes/[id]'>) {
                 </span>
                 <Link
                   href={`${inviteHref}&role=COORDINATOR&ministry=${ministry}`}
-                  className="shrink-0 text-xs font-semibold text-accent"
+                  className="shrink-0 text-xs font-semibold text-accent hover:underline"
                 >
                   Convidar coordenador
                 </Link>
@@ -192,15 +194,26 @@ async function Parish({ params, searchParams }: PageProps<'/parishes/[id]'>) {
         </ul>
       </section>
 
-      {leavable.map((membership) => (
-        <EndMembershipButton
-          key={membership.id}
-          membershipId={membership.id}
-          label={`Sair: ${describeMembership(membership)}`}
-          warning={`Você deixa de ter o papel "${describeMembership(membership)}" nesta paróquia e só volta por convite. Continuar?`}
-          leaving
-        />
-      ))}
+      {leavable.map((membership) => {
+        const deletesParish = isLastPerson && (membership.role === 'PARISH_ADMIN' || mine.length === 1);
+        return (
+          <EndMembershipButton
+            key={membership.id}
+            membershipId={membership.id}
+            label={deletesParish ? 'Sair e apagar a paróquia' : `Sair: ${describeMembership(membership)}`}
+            warning={
+              deletesParish
+                ? `Você é a última pessoa em ${parish.name}. Ao sair, a paróquia é apagada com as comunidades, os cadastros e os convites. Não dá para desfazer. Sair e apagar?`
+                : `Você deixa de ter o papel "${describeMembership(membership)}" nesta paróquia e só volta por convite. Continuar?`
+            }
+            leaving
+            deletesParish={deletesParish}
+          />
+        );
+      })}
+      {isOnlyAdmin && !isLastPerson && (
+        <p className="text-xs leading-relaxed text-muted">Você é o único Admin. Para sair, convide outro Admin antes.</p>
+      )}
     </>
   );
 }

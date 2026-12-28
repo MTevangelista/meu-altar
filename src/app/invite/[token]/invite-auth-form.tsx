@@ -2,11 +2,12 @@
 
 import { useActionState, useState } from 'react';
 import { signInWithGoogle } from '@/app/login/actions';
+import { ConfirmationSent } from '@/components/confirmation-sent';
+import { ResendConfirmation } from '@/components/resend-confirmation';
 import {
   ErrorAlert,
   Field,
   GoogleIcon,
-  SuccessAlert,
   inputClassName,
   primaryButtonClassName,
   secondaryButtonClassName,
@@ -23,14 +24,7 @@ export function InviteAuthForm({ token, email, hasAccount }: Props) {
   const next = `/invite/${token}`;
 
   if (signUpState.confirmationSentTo) {
-    return (
-      <SuccessAlert>
-        <p className="font-semibold">Falta só confirmar o e-mail.</p>
-        <p className="mt-1">
-          Enviamos um link para {signUpState.confirmationSentTo}. Abra o link no celular para continuar o cadastro.
-        </p>
-      </SuccessAlert>
-    );
+    return <ConfirmationSent email={signUpState.confirmationSentTo} next={next} />;
   }
 
   const error = mode === 'sign-up' ? signUpState.error : signInState.error;
@@ -38,6 +32,7 @@ export function InviteAuthForm({ token, email, hasAccount }: Props) {
   return (
     <div className="flex flex-col gap-4">
       {error && <ErrorAlert>{error}</ErrorAlert>}
+      {mode === 'sign-in' && signInState.needsConfirmation && <ResendConfirmation email={email} next={next} justSent={false} />}
 
       <form action={signInWithGoogle} className="flex flex-col gap-1.5">
         <input type="hidden" name="next" value={next} />
@@ -69,7 +64,7 @@ export function InviteAuthForm({ token, email, hasAccount }: Props) {
           <button type="submit" disabled={isSigningUp} className={`mt-1 ${primaryButtonClassName}`}>
             {isSigningUp ? 'Criando conta…' : 'Criar conta e continuar'}
           </button>
-          <button type="button" onClick={() => setMode('sign-in')} className="text-sm font-semibold text-accent">
+          <button type="button" onClick={() => setMode('sign-in')} className="text-sm font-semibold text-accent hover:underline">
             Já tem conta? Entrar
           </button>
         </form>
@@ -86,7 +81,7 @@ export function InviteAuthForm({ token, email, hasAccount }: Props) {
             {isSigningIn ? 'Entrando…' : 'Entrar e continuar'}
           </button>
           {!hasAccount && (
-            <button type="button" onClick={() => setMode('sign-up')} className="text-sm font-semibold text-accent">
+            <button type="button" onClick={() => setMode('sign-up')} className="text-sm font-semibold text-accent hover:underline">
               Ainda não tem conta? Criar
             </button>
           )}

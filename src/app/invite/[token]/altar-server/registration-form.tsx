@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useId, useState, useTransition } from 'react';
+import { PhoneInput } from '@/components/phone-input';
 import {
   ErrorAlert,
   Field,
@@ -14,9 +15,10 @@ import {
   suggestDisplayName,
   type RegistrationPayload,
 } from '@/lib/altar-server-registration';
-import { ageOn, initials } from '@/lib/format';
+import { ageOn, formatPhone, initials } from '@/lib/format';
 import {
   ALTAR_SERVER_ROLE_LABELS,
+  ALTAR_SERVER_TITLES,
   MINISTRY_LABELS,
   SHIFT_LABELS,
   WEEKDAY_INITIALS,
@@ -57,7 +59,7 @@ export function RegistrationForm({ token, ministry, parishName, homeCommunity, o
   const [birthDate, setBirthDate] = useState('');
   const [phone, setPhone] = useState('');
   const [guardians, setGuardians] = useState<GuardianDraft[]>([
-    { key: 0, name: account.name, phone: account.phone, relationship: '', isAccountHolder: true },
+    { key: 0, name: account.name, phone: formatPhone(account.phone), relationship: '', isAccountHolder: true },
   ]);
 
   // Passo 2
@@ -214,7 +216,7 @@ export function RegistrationForm({ token, ministry, parishName, homeCommunity, o
               <label
                 key={option.label}
                 className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3 ${
-                  isSelf === option.value ? 'border-accent bg-accent-soft' : 'border-line bg-white'
+                  isSelf === option.value ? 'border-accent bg-accent-soft' : 'border-line bg-white hover:bg-line-soft'
                 }`}
               >
                 <input
@@ -241,7 +243,7 @@ export function RegistrationForm({ token, ministry, parishName, homeCommunity, o
             </p>
           </div>
 
-          <Field label="Nome completo">
+          <Field label={`Nome completo do servidor (${ALTAR_SERVER_TITLES[ministry]})`}>
             <input
               value={fullName}
               onChange={(event) => setFullName(event.target.value)}
@@ -273,7 +275,7 @@ export function RegistrationForm({ token, ministry, parishName, homeCommunity, o
               <button
                 type="button"
                 onClick={() => setDisplayName(suggestion)}
-                className="self-start rounded-full border border-field bg-white px-3 py-1 text-xs font-semibold"
+                className="self-start rounded-full border border-field bg-white px-3 py-1 text-xs font-semibold hover:bg-line-soft"
               >
                 Usar “{suggestion}”
               </button>
@@ -285,14 +287,7 @@ export function RegistrationForm({ token, ministry, parishName, homeCommunity, o
               <input type="date" value={birthDate} onChange={(event) => setBirthDate(event.target.value)} className={inputClassName} />
             </Field>
             <Field label={isSelf ? 'Telefone' : 'Telefone (opcional)'}>
-              <input
-                type="tel"
-                inputMode="tel"
-                value={phone}
-                onChange={(event) => setPhone(event.target.value)}
-                placeholder="(00) 00000-0000"
-                className={inputClassName}
-              />
+              <PhoneInput value={phone} onValueChange={setPhone} />
             </Field>
           </div>
 
@@ -308,7 +303,7 @@ export function RegistrationForm({ token, ministry, parishName, homeCommunity, o
                     {guardian.isAccountHolder ? 'VOCÊ (DONO DESTA CONTA)' : isSelf ? 'CONTATO' : 'OUTRO RESPONSÁVEL'}
                   </span>
                   {!guardian.isAccountHolder && (
-                    <button type="button" onClick={() => removeGuardian(guardian.key)} className="text-xs font-semibold text-danger">
+                    <button type="button" onClick={() => removeGuardian(guardian.key)} className="text-xs font-semibold text-danger hover:underline">
                       Remover
                     </button>
                   )}
@@ -321,14 +316,10 @@ export function RegistrationForm({ token, ministry, parishName, homeCommunity, o
                   className={inputClassName}
                 />
                 <div className="grid grid-cols-2 gap-2.5">
-                  <input
+                  <PhoneInput
                     aria-label="Telefone do responsável"
-                    type="tel"
-                    inputMode="tel"
-                    placeholder="(00) 00000-0000"
                     value={guardian.phone}
-                    onChange={(event) => updateGuardian(guardian.key, { phone: event.target.value })}
-                    className={inputClassName}
+                    onValueChange={(phone) => updateGuardian(guardian.key, { phone })}
                   />
                   <select
                     aria-label="Parentesco"
@@ -346,7 +337,7 @@ export function RegistrationForm({ token, ministry, parishName, homeCommunity, o
                 </div>
               </div>
             ))}
-            <button type="button" onClick={addGuardian} className="self-start text-sm font-semibold text-accent">
+            <button type="button" onClick={addGuardian} className="self-start text-sm font-semibold text-accent hover:underline">
               + Adicionar {isSelf ? 'contato' : 'responsável'}
             </button>
           </section>
@@ -380,7 +371,7 @@ export function RegistrationForm({ token, ministry, parishName, homeCommunity, o
                     aria-pressed={role === value}
                     onClick={() => setRole(value)}
                     className={`h-11 rounded-[10px] border text-sm font-semibold ${
-                      role === value ? 'border-accent bg-accent text-white' : 'border-field bg-white'
+                      role === value ? 'border-accent bg-accent text-white' : 'border-field bg-white hover:bg-line-soft'
                     }`}
                   >
                     {ALTAR_SERVER_ROLE_LABELS[value]}
@@ -404,7 +395,7 @@ export function RegistrationForm({ token, ministry, parishName, homeCommunity, o
                       aria-pressed={selected}
                       onClick={() => toggleCommunity(community.id)}
                       className={`rounded-full border px-3 py-1.5 text-[13px] font-semibold ${
-                        selected ? 'border-accent bg-accent-soft text-accent' : 'border-field bg-white'
+                        selected ? 'border-accent bg-accent-soft text-accent' : 'border-field bg-white hover:bg-line-soft'
                       }`}
                     >
                       {selected && '✓ '}
@@ -442,7 +433,7 @@ export function RegistrationForm({ token, ministry, parishName, homeCommunity, o
                         aria-label={`${weekdayName}, ${SHIFT_LABELS[shift]}`}
                         onClick={() => toggleAvailability(weekday, shift)}
                         className={`h-10 rounded-lg border text-sm font-bold ${
-                          selected ? 'border-accent bg-accent text-white' : 'border-field bg-white text-transparent'
+                          selected ? 'border-accent bg-accent text-white' : 'border-field bg-white text-transparent hover:bg-accent-soft'
                         }`}
                       >
                         ✓

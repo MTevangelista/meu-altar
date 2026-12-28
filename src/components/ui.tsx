@@ -5,11 +5,11 @@ import type { ReactNode } from 'react';
 export const inputClassName =
   'h-11 w-full rounded-[10px] border border-field bg-white px-3 text-[15px] text-ink outline-none focus:border-accent focus:ring-2 focus:ring-accent/20 disabled:bg-line-soft disabled:text-muted';
 export const primaryButtonClassName =
-  'flex h-12 w-full items-center justify-center rounded-xl bg-accent text-[15px] font-bold text-white disabled:opacity-60';
+  'flex h-12 w-full items-center justify-center rounded-xl bg-accent text-[15px] font-bold text-white hover:bg-accent-dark disabled:opacity-60 disabled:hover:bg-accent';
 export const secondaryButtonClassName =
-  'flex h-12 w-full items-center justify-center rounded-xl border border-field bg-white text-[15px] font-semibold text-ink disabled:opacity-60';
+  'flex h-12 w-full items-center justify-center rounded-xl border border-field bg-white text-[15px] font-semibold text-ink hover:bg-line-soft disabled:opacity-60 disabled:hover:bg-white';
 export const smallButtonClassName =
-  'h-9 rounded-lg border border-field bg-white px-3 text-[13px] font-semibold text-ink disabled:opacity-60';
+  'h-9 rounded-lg border border-field bg-white px-3 text-[13px] font-semibold text-ink hover:bg-line-soft disabled:opacity-60 disabled:hover:bg-white';
 export const cardClassName = 'rounded-[14px] border border-line bg-white p-4';
 export const sectionTitleClassName = 'text-[13px] font-bold tracking-[0.04em] text-muted';
 
@@ -43,7 +43,7 @@ export function SuccessAlert({ children }: { children: ReactNode }) {
 export function ScreenHeader({ title, subtitle, backHref = '/' }: { title: string; subtitle?: string; backHref?: string }) {
   return (
     <header className="flex flex-col gap-1">
-      <Link href={backHref} className="self-start text-sm font-semibold text-accent">
+      <Link href={backHref} className="self-start text-sm font-semibold text-accent hover:underline">
         ← Voltar
       </Link>
       <h1 className="text-[22px] font-bold">{title}</h1>

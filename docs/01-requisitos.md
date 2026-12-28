@@ -106,6 +106,7 @@ flowchart TD
 | RF-25 | Um coordenador pode ser também liderança de uma comunidade. |
 | RF-26 | Um coordenador pode **sair da paróquia** e volta por convite. Quem sai pode criar outra paróquia quando quiser. |
 | RF-27 | Admins e coordenadores editam dados da paróquia e adicionam/editam/desativam comunidades. |
+| RF-27a | Quando a **última pessoa** sai, a paróquia é **apagada** com tudo o que é dela, depois de um aviso. Enquanto houver outra pessoa na equipe ou servidor de outra família, o último Admin precisa convidar outro Admin antes de sair. |
 | RF-28 | Todos os coordenadores de uma pastoral têm as **mesmas permissões**. O título "Principal" é só informativo. |
 
 ### 4.4 Admin de Paróquia

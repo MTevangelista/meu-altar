@@ -25,6 +25,22 @@ export const ALTAR_SERVER_ROLE_LABELS = {
   MASTER_OF_CEREMONIES: 'Cerimoniário',
 } as const;
 
+// Como chamar o servidor de cada pastoral.
+export const ALTAR_SERVER_TITLES: Record<Ministry, string> = {
+  ALTAR_SERVERS: 'Coroinha ou Cerimoniário',
+  LECTORS: 'Leitor',
+  MINISTERS: 'Ministro',
+  COMMUNICATIONS: 'Pascom',
+};
+
+// Saudação de quem ainda não informou o nome: "Olá, Coordenador(a)".
+export const GREETING_ROLE_LABELS: Record<InvitationRole, string> = {
+  PARISH_ADMIN: 'Admin',
+  COORDINATOR: 'Coordenador(a)',
+  COMMUNITY_LEADER: 'Liderança',
+  ALTAR_SERVER: 'Servidor(a)',
+};
+
 export const SHIFT_LABELS = {
   MORNING: 'Manhã',
   MIDDAY: 'Meio-dia',

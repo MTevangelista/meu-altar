@@ -127,7 +127,7 @@ export function CommunitiesManager({
               <span className="rounded-md bg-accent-soft px-2 py-1 text-[13px] font-bold text-accent">{community.abbreviation}</span>
               {canEdit && !draft && (
                 <span className="flex gap-1">
-                  <button type="button" onClick={() => edit(community)} className="px-1.5 text-xs font-semibold text-accent">
+                  <button type="button" onClick={() => edit(community)} className="px-1.5 text-xs font-semibold text-accent hover:underline">
                     Editar
                   </button>
                   {!community.is_main_church && (
@@ -139,7 +139,7 @@ export function CommunitiesManager({
                           run(() => setCommunityActive(community.id, false));
                         }
                       }}
-                      className="px-1.5 text-xs font-semibold text-muted"
+                      className="px-1.5 text-xs font-semibold text-muted hover:underline"
                     >
                       Desativar
                     </button>
@@ -156,7 +156,7 @@ export function CommunitiesManager({
         <button
           type="button"
           onClick={() => setDraft({ id: null, name: '', abbreviation: '', address: '', abbreviationEdited: false })}
-          className="h-10 rounded-[10px] border border-dashed border-field text-sm font-semibold text-accent"
+          className="h-10 rounded-[10px] border border-dashed border-field text-sm font-semibold text-accent hover:bg-accent-soft"
         >
           + Adicionar comunidade
         </button>
@@ -164,7 +164,7 @@ export function CommunitiesManager({
 
       {inactive.length > 0 && (
         <details className="text-sm">
-          <summary className="cursor-pointer py-1 text-xs font-semibold text-muted">
+          <summary className="cursor-pointer py-1 text-xs font-semibold text-muted hover:underline">
             {inactive.length} {inactive.length === 1 ? 'comunidade desativada' : 'comunidades desativadas'}
           </summary>
           <ul className="mt-1 rounded-xl border border-line bg-white px-3.5">
@@ -178,7 +178,7 @@ export function CommunitiesManager({
                     type="button"
                     disabled={isPending}
                     onClick={() => run(() => setCommunityActive(community.id, true))}
-                    className="text-xs font-semibold text-accent"
+                    className="text-xs font-semibold text-accent hover:underline"
                   >
                     Reativar
                   </button>

@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useActionState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { signInWithGoogle } from '@/app/login/actions';
+import { ConfirmationSent } from '@/components/confirmation-sent';
 import {
   ErrorAlert,
   Field,
@@ -11,7 +12,6 @@ import {
   inputClassName,
   primaryButtonClassName,
   secondaryButtonClassName,
-  SuccessAlert,
 } from '@/components/ui';
 import type { SignUpResult } from '@/lib/sign-up';
 import { signUp } from './actions';
@@ -22,16 +22,12 @@ export function SignUpForm() {
 
   if (state.confirmationSentTo) {
     return (
-      <SuccessAlert>
-        <p className="font-semibold">Falta só confirmar o e-mail.</p>
-        <p className="mt-1">
-          Enviamos um link para {state.confirmationSentTo}. Abra o link para continuar. Se não chegar, veja o spam ou, se
-          você já tem conta, entre com a sua senha.
-        </p>
-        <Link href="/login" className="mt-2 inline-block font-semibold underline">
+      <div className="flex flex-col gap-4">
+        <ConfirmationSent email={state.confirmationSentTo} next={next} />
+        <Link href="/login" className="self-center text-sm font-semibold text-accent hover:underline">
           Ir para Entrar
         </Link>
-      </SuccessAlert>
+      </div>
     );
   }
 
@@ -71,7 +67,7 @@ export function SignUpForm() {
 
       <p className="text-center text-sm text-muted">
         Já tem conta?{' '}
-        <Link href={next === '/' ? '/login' : `/login?next=${encodeURIComponent(next)}`} className="font-semibold text-accent">
+        <Link href={next === '/' ? '/login' : `/login?next=${encodeURIComponent(next)}`} className="font-semibold text-accent hover:underline">
           Entrar
         </Link>
       </p>

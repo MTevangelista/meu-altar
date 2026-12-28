@@ -59,7 +59,7 @@ export function InviteForm({ contexts, initial = {} }: { contexts: InviteContext
                 aria-pressed={currentRole === value}
                 onClick={() => setRole(value)}
                 className={`h-11 rounded-[10px] border text-[13px] font-semibold ${
-                  currentRole === value ? 'border-accent bg-accent text-white' : 'border-field bg-white'
+                  currentRole === value ? 'border-accent bg-accent text-white' : 'border-field bg-white hover:bg-line-soft'
                 }`}
               >
                 {ROLE_OPTION_LABELS[value]}

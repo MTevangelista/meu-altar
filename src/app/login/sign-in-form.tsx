@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useActionState } from 'react';
 import { useSearchParams } from 'next/navigation';
+import { ResendConfirmation } from '@/components/resend-confirmation';
 import { ErrorAlert, GoogleIcon, inputClassName, primaryButtonClassName } from '@/components/ui';
 import { signInWithEmail, signInWithGoogle, type SignInState } from './actions';
 
@@ -18,12 +19,15 @@ export function SignInForm() {
       {error && (
         <ErrorAlert>{error}</ErrorAlert>
       )}
+      {state.needsConfirmation && state.email && (
+        <ResendConfirmation key={state.email} email={state.email} next={next} justSent={false} />
+      )}
 
       <form action={signInWithGoogle}>
         <input type="hidden" name="next" value={next} />
         <button
           type="submit"
-          className="flex h-12 w-full items-center justify-center gap-2.5 rounded-xl border border-field bg-white text-[15px] font-semibold text-ink"
+          className="flex h-12 w-full items-center justify-center gap-2.5 rounded-xl border border-field bg-white text-[15px] font-semibold text-ink hover:bg-line-soft"
         >
           <GoogleIcon />
           Continuar com Google
@@ -57,7 +61,7 @@ export function SignInForm() {
 
       <p className="text-center text-sm text-muted">
         Ainda não tem conta?{' '}
-        <Link href={next === '/' ? '/sign-up' : `/sign-up?next=${encodeURIComponent(next)}`} className="font-semibold text-accent">
+        <Link href={next === '/' ? '/sign-up' : `/sign-up?next=${encodeURIComponent(next)}`} className="font-semibold text-accent hover:underline">
           Criar conta
         </Link>
       </p>

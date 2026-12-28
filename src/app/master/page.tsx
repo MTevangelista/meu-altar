@@ -38,7 +38,7 @@ async function MasterArea() {
     return (
       <section className={`${cardClassName} text-sm text-muted`}>
         Esta área é só do suporte.{' '}
-        <Link href="/" className="font-semibold text-accent">
+        <Link href="/" className="font-semibold text-accent hover:underline">
           Voltar ao início
         </Link>
       </section>
@@ -65,7 +65,7 @@ async function MasterArea() {
           <ul className="rounded-xl border border-line bg-white px-3.5">
             {parishes.map((parish) => (
               <li key={parish.id} className="border-b border-line-soft last:border-b-0">
-                <Link href={`/parishes/${parish.id}`} className="flex flex-col gap-0.5 py-2.5">
+                <Link href={`/parishes/${parish.id}`} className="flex flex-col gap-0.5 py-2.5 hover:text-accent">
                   <strong className="text-sm">{parish.name}</strong>
                   <span className="text-xs text-muted">
                     {parish.city}/{parish.state} · {plural(Number(parish.community_count), 'comunidade', 'comunidades')} ·{' '}

@@ -230,12 +230,12 @@ describe('leaving and removing people', () => {
     assert.equal((await as(users.gabi, `select id from public.parish`)).length, 0);
   });
 
-  test('the last admin cannot leave; after inviting another one, they can', async () => {
-    await assert.rejects(endMembership(users.bia, ids.admin), /pelo menos um Admin/);
+  test('the last person needs to confirm; after inviting another admin, they just leave', async () => {
+    await assert.rejects(endMembership(users.bia, ids.admin), /última pessoa/);
     const second = await inviteAndAccept(users.bia, users.eva, 'eva@exemplo.com', 'PARISH_ADMIN', null);
     await endMembership(users.eva, ids.admin);
     assert.equal(await statusOf(ids.admin), 'ENDED');
-    await assert.rejects(endMembership(users.eva, second), /pelo menos um Admin/);
+    await assert.rejects(endMembership(users.eva, second), /última pessoa/);
   });
 
   test('who left can create another parish without asking anyone', async () => {
@@ -268,5 +268,140 @@ describe('Master support', () => {
   test('the Master does not end memberships', async () => {
     const admin = await scalar(`select id from public.membership where parish_id = $1 and role = 'PARISH_ADMIN'`, [ids.thirdParish]);
     await assert.rejects(endMembership(users.master, admin), /não encontrado/);
+  });
+});
+
+describe('deleting the parish when the last person leaves', () => {
+  const people = {};
+  const parishOf = {};
+
+  const adminMembership = (user, parishId) =>
+    scalar(`select id from public.membership where user_id = $1 and parish_id = $2 and role = 'PARISH_ADMIN'`, [user, parishId]);
+  const isLastPerson = (user, parishId) =>
+    as(user, `select public.is_last_person($1) as last`, [parishId]).then(([row]) => row.last);
+  const leaveAndDelete = (user, membershipId) => as(user, `select public.end_membership($1, true)`, [membershipId]);
+  const exists = async (parishId) => (await scalar(`select count(*)::int from public.parish where id = $1`, [parishId])) === 1;
+
+  // Cadastra um servidor direto no banco, ligado à conta de um responsável (ou a nenhuma).
+  async function addAltarServer(parishId, name, guardianUser) {
+    const community = await scalar(`select id from public.community where parish_id = $1 and is_main_church`, [parishId]);
+    const server = await scalar(
+      `insert into public.altar_server (parish_id, home_community_id, ministry, full_name, display_name, birth_date)
+       values ($1, $2, 'LECTORS', $3, $3, '2012-03-04') returning id`,
+      [parishId, community, name],
+    );
+    await db.query(`insert into public.guardian (altar_server_id, name, phone, user_id) values ($1, 'Responsável Teste', '19999990000', $2)`, [
+      server, guardianUser,
+    ]);
+    return server;
+  }
+
+  before(async () => {
+    people.rita = await createUser(db, 'rita@exemplo.com', 'Rita Alves');
+    people.saulo = await createUser(db, 'saulo@exemplo.com', 'Saulo Reis');
+    parishOf.rita = await createParish(people.rita, parishData({ name: 'Paróquia Santa Rita' }));
+    parishOf.other = await createParish(people.saulo, parishData({ name: 'Paróquia São Paulo' }));
+  });
+
+  test('the parish stays while there is someone else on the team', async () => {
+    const [{ token }] = await as(people.rita, `select * from public.create_invitation('saulo@exemplo.com', 'COORDINATOR', 'LECTORS', $1, null)`, [parishOf.rita]);
+    const [{ id }] = await as(people.saulo, `select public.accept_invitation($1) as id`, [token]);
+    assert.equal(await isLastPerson(people.rita, parishOf.rita), false);
+    await assert.rejects(leaveAndDelete(people.rita, await adminMembership(people.rita, parishOf.rita)), /pelo menos um Admin/);
+    // Quem não é Admin e não é o último só sai, mesmo pedindo para apagar.
+    await leaveAndDelete(people.saulo, id);
+    assert.equal(await exists(parishOf.rita), true);
+  });
+
+  test('the parish stays while there is an altar server from another family', async () => {
+    const server = await addAltarServer(parishOf.rita, 'Davi Reis', people.saulo);
+    assert.equal(await isLastPerson(people.rita, parishOf.rita), false);
+    await assert.rejects(leaveAndDelete(people.rita, await adminMembership(people.rita, parishOf.rita)), /pelo menos um Admin/);
+    await db.query(`delete from public.altar_server where id = $1`, [server]);
+
+    // Sem conta ligada, o servidor também é de outra família.
+    const unlinked = await addAltarServer(parishOf.rita, 'Caio Melo', null);
+    assert.equal(await isLastPerson(people.rita, parishOf.rita), false);
+    await db.query(`delete from public.altar_server where id = $1`, [unlinked]);
+  });
+
+  test('outsiders are never the last person and cannot call delete_parish', async () => {
+    assert.equal(await isLastPerson(people.saulo, parishOf.rita), false);
+    await assert.rejects(as(people.rita, `select public.delete_parish($1)`, [parishOf.rita]), /permission denied/);
+  });
+
+  test('the last person must confirm, and then everything from that parish is gone', async () => {
+    const parishId = parishOf.rita;
+    const main = await scalar(`select id from public.community where parish_id = $1 and is_main_church`, [parishId]);
+    const systemSkills = await scalar(`select count(*)::int from public.skill where parish_id is null`);
+    const skill = await scalar(`insert into public.skill (ministry, name, parish_id) values ('LECTORS', 'Comentarista da casa', $1) returning id`, [parishId]);
+    const server = await addAltarServer(parishId, 'Bento Alves', people.rita);
+    await as(people.rita, `select * from public.create_invitation('tito@exemplo.com', 'COORDINATOR', 'LECTORS', $1, null)`, [parishId]);
+
+    await db.query(`insert into public.altar_server_skill (altar_server_id, skill_id) values ($1, $2)`, [server, skill]);
+
+    // Uma linha em cada tabela da paróquia, inclusive as das próximas fases.
+    const recurrence = await scalar(`insert into public.mass_recurrence (community_id, weekday, start_time) values ($1, 2, '19:00') returning id`, [main]);
+    const mass = await scalar(`insert into public.mass (community_id, recurrence_id, starts_at) values ($1, $2, now()) returning id`, [main, recurrence]);
+    const roster = await scalar(`insert into public.roster (mass_id, ministry) values ($1, 'LECTORS') returning id`, [mass]);
+    const entry = await scalar(`insert into public.roster_entry (roster_id) values ($1) returning id`, [roster]);
+    await db.query(`insert into public.roster_entry_skill values ($1, $2)`, [entry, skill]);
+    await db.query(`insert into public.mass_excused_community values ($1, $2)`, [mass, main]);
+    await db.query(`insert into public.attendance (mass_id, altar_server_id) values ($1, $2)`, [mass, server]);
+    await db.query(`insert into public.swap_request (roster_entry_id, requested_by, suggested_substitute_id) values ($1, $2, $3)`, [entry, people.rita, server]);
+    await db.query(`insert into public.community_month_roster (community_id, ministry, month) values ($1, 'LECTORS', '2027-01-01')`, [main]);
+    await db.query(`insert into public.parish_month_roster (parish_id, ministry, month) values ($1, 'LECTORS', '2027-01-01')`, [parishId]);
+
+    const others = await scalar(`select count(*)::int from public.parish where id <> $1`, [parishId]);
+    const admin = await adminMembership(people.rita, parishId);
+    assert.equal(await isLastPerson(people.rita, parishId), true);
+    await assert.rejects(endMembership(people.rita, admin), /última pessoa/);
+    assert.equal(await exists(parishId), true);
+
+    await leaveAndDelete(people.rita, admin);
+    assert.equal(await exists(parishId), false);
+    assert.equal(await scalar(`select count(*)::int from public.parish`), others);
+    assert.equal(await exists(parishOf.other), true);
+    for (const table of ['mass_recurrence', 'mass', 'roster', 'roster_entry', 'roster_entry_skill', 'mass_excused_community',
+      'attendance', 'swap_request', 'community_month_roster', 'parish_month_roster']) {
+      assert.equal(await scalar(`select count(*)::int from public.${table}`), 0, table);
+    }
+    assert.equal(await scalar(`select count(*)::int from public.altar_server where id = $1`, [server]), 0);
+    assert.equal(await scalar(`select count(*)::int from public.guardian where altar_server_id = $1`, [server]), 0);
+    assert.equal(
+      await scalar(`select user_id from public.audit_log where action = 'PARISH_DELETED' and entity_id = $1`, [parishId]),
+      people.rita,
+    );
+    assert.equal(await scalar(`select count(*)::int from public.skill where id = $1`, [skill]), 0);
+    assert.equal(await scalar(`select count(*)::int from public.skill where parish_id is null`), systemSkills);
+    // A conta continua e pode criar outra paróquia.
+    assert.ok(await createParish(people.rita, parishData({ name: 'Paróquia Santa Clara' })));
+  });
+
+  test('an admin who also coordinates can stop coordinating without deleting the parish', async () => {
+    const parishId = parishOf.other;
+    const id = await scalar(
+      `insert into public.membership (user_id, role, ministry, parish_id) values ($1, 'COORDINATOR', 'LECTORS', $2) returning id`,
+      [people.saulo, parishId],
+    );
+    await endMembership(people.saulo, id);
+    assert.equal(await statusOf(id), 'ENDED');
+    assert.equal(await exists(parishId), true);
+  });
+
+  test('delete_parish covers every table linked to a parish', async () => {
+    // Uma tabela nova que apareça aqui precisa entrar em delete_parish (e no teste acima).
+    const linked = await rows(`
+      with recursive linked as (
+        select 'public.parish'::regclass::oid as id
+        union
+        select c.conrelid from pg_constraint c join linked l on c.confrelid = l.id where c.contype = 'f'
+      )
+      select id::regclass::text as name from linked order by 1`);
+    assert.deepEqual(linked.map((row) => row.name.replace('public.', '')).sort(), [
+      'altar_server', 'altar_server_community', 'altar_server_skill', 'attendance', 'audit_log', 'availability', 'community',
+      'community_month_roster', 'guardian', 'invitation', 'mass', 'mass_excused_community', 'mass_recurrence', 'membership',
+      'parish', 'parish_month_roster', 'roster', 'roster_entry', 'roster_entry_skill', 'skill', 'swap_request',
+    ]);
   });
 });

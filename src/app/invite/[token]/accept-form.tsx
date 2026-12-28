@@ -1,7 +1,9 @@
 'use client';
 
-import { useActionState } from 'react';
+import { useActionState, useState } from 'react';
+import { PhoneInput } from '@/components/phone-input';
 import { ErrorAlert, Field, inputClassName, primaryButtonClassName } from '@/components/ui';
+import { formatPhone } from '@/lib/format';
 import { acceptInvitation, type AcceptState } from './actions';
 
 type Props = {
@@ -12,6 +14,7 @@ type Props = {
 // Convite de Admin, coordenação ou liderança: confirma os dados pessoais e aceita.
 export function AcceptForm({ token, profile }: Props) {
   const [state, accept, isPending] = useActionState<AcceptState, FormData>(acceptInvitation, {});
+  const [phone, setPhone] = useState(formatPhone(profile.phone ?? ''));
 
   return (
     <form action={accept} className="flex flex-col gap-3.5">
@@ -21,7 +24,7 @@ export function AcceptForm({ token, profile }: Props) {
         <input name="name" autoComplete="name" required defaultValue={profile.name} className={inputClassName} />
       </Field>
       <Field label="Telefone">
-        <input name="phone" type="tel" autoComplete="tel" required defaultValue={profile.phone ?? ''} placeholder="(00) 00000-0000" className={inputClassName} />
+        <PhoneInput name="phone" autoComplete="tel" required value={phone} onValueChange={setPhone} />
       </Field>
       <Field label="Data de nascimento">
         <input name="birth_date" type="date" required defaultValue={profile.birth_date ?? ''} className={inputClassName} />

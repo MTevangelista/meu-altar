@@ -52,9 +52,17 @@ export async function setCommunityActive(communityId: string, active: boolean): 
 }
 
 // Sair (vínculo próprio) ou remover alguém da equipe. Quem sai pode perder o acesso à página.
-export async function endMembership(membershipId: string, leaving: boolean): Promise<ActionResult> {
+// deletesParish: a última pessoa confirmou que a paróquia será apagada (RF-27a).
+export async function endMembership(
+  membershipId: string,
+  leaving: boolean,
+  deletesParish = false,
+): Promise<ActionResult> {
   const supabase = await createServerSupabaseClient();
-  const { error } = await supabase.rpc('end_membership', { p_membership_id: membershipId });
+  const { error } = await supabase.rpc('end_membership', {
+    p_membership_id: membershipId,
+    ...(deletesParish && { p_delete_parish: true }),
+  });
   if (error) return { error: rpcErrorMessage(error) };
   if (leaving) redirect('/');
   refresh();
