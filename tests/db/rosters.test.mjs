@@ -640,6 +640,41 @@ describe('ready, reopen and publish', () => {
   });
 });
 
+describe('a deactivated community', () => {
+  const month = () => monthStart(12);
+  const setActive = (active) => as(users.helena, `select public.set_community_active($1, $2)`, [ids.chapel, active]);
+
+  // Sem servidores de origem: só assim uma comunidade pode ser desativada.
+  before(async () => {
+    ids.chapel = await value(users.helena, `select public.save_community($1, null, 'Capela Antiga', 'CAP')`, [ids.parish]);
+  });
+
+  test('neither appears in the progress nor holds the publication, unless it is reactivated', async () => {
+    await saveMass(users.helena, { date: sunday(12), time: '07:00' });
+    const left = await saveMass(users.helena, { community_id: ids.chapel, date: sunday(12), time: '09:00' });
+    await ready(users.lia, ids.nsf, month());
+    await assert.rejects(publish(users.ana, month()), /a escala de: Capela Antiga\./);
+
+    await setActive(false);
+    assert.deepEqual((await progress(users.ana, month())).communities.map((item) => item.abbreviation), ['NSF']);
+    // A missa que ficou continua no mês, para a equipe cancelar se for o caso.
+    assert.ok((await roster(users.ana, month())).masses.some((mass) => mass.id === left));
+
+    await setActive(true);
+    await assert.rejects(publish(users.ana, month()), /a escala de: Capela Antiga\./);
+    await setActive(false);
+    await publish(users.ana, month());
+    assert.ok((await progress(users.ana, month())).published_at);
+  });
+
+  test('a month with masses only there has nothing to publish', async () => {
+    await setActive(true);
+    await saveMass(users.helena, { community_id: ids.chapel, date: sunday(13), time: '09:00' });
+    await setActive(false);
+    await assert.rejects(publish(users.ana, monthStart(13)), /Não há missa neste mês para publicar/);
+  });
+});
+
 describe('an emptied roster does not hold the mass', () => {
   test('after removing everyone, or the group, the mass can be deleted and follows the series again', async () => {
     const mass = await saveMass(users.helena, { date: sunday(3), time: '07:00' });

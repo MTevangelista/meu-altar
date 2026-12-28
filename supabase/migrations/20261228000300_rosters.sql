@@ -532,14 +532,15 @@ begin
   end if;
   if not exists (
     select 1 from public.mass m join public.community c on c.id = m.community_id
-    where c.parish_id = p_parish_id and not m.canceled and public.month_of(m.starts_at) = v_month
+    where c.parish_id = p_parish_id and c.active and not m.canceled and public.month_of(m.starts_at) = v_month
   ) then
     raise exception 'Não há missa neste mês para publicar.';
   end if;
 
+  -- Comunidade desativada não segura a publicação, mesmo com missas que ainda não foram canceladas.
   select string_agg(c.name, ', ' order by c.is_main_church desc, c.name) into v_waiting
   from public.community c
-  where c.parish_id = p_parish_id
+  where c.parish_id = p_parish_id and c.active
     and exists (
       select 1 from public.mass m
       where m.community_id = c.id and not m.canceled and public.month_of(m.starts_at) = v_month
@@ -917,8 +918,8 @@ begin
 end;
 $$;
 
--- Andamento do mês (RF-86b, RF-86d): o estado de cada comunidade com missa, o que está preenchido, o que
--- falta, as vagas deixadas por cadastros desativados e quem está em duas missas no mesmo horário.
+-- Andamento do mês (RF-86b, RF-86d): o estado de cada comunidade ativa com missa, o que está preenchido, o
+-- que falta, as vagas deixadas por cadastros desativados e quem está em duas missas no mesmo horário.
 create function public.roster_month_progress(p_parish_id uuid, p_ministry public.ministry, p_month date)
 returns jsonb
 language plpgsql stable security definer set search_path = ''
@@ -949,7 +950,7 @@ begin
     from public.mass m
     join public.community c on c.id = m.community_id
     left join public.roster r on r.mass_id = m.id and r.ministry = p_ministry
-    where c.parish_id = p_parish_id and not m.canceled and public.month_of(m.starts_at) = v_month
+    where c.parish_id = p_parish_id and c.active and not m.canceled and public.month_of(m.starts_at) = v_month
   )
   select coalesce(jsonb_agg(
     jsonb_build_object(

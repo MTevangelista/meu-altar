@@ -212,7 +212,7 @@ flowchart TD
 | RF-83 | **Escala atribuída a grupo:** em vez de uma lista, a escala pode indicar um grupo responsável (ex.: "Seminaristas") com texto livre. |
 | RF-84 | **Todos de Vestes:** por padrão, **todos os servidores ativos da pastoral na paróquia** (todas as comunidades) são convocados; quem monta pode desmarcar comunidades (a dispensa vale por missa **e pastoral**). Eles recebem a missa em "Minhas próximas missas" com a indicação "presença — de vestes"; os que têm função aparecem com a função. |
 | RF-85 | **Cada comunidade monta a sua escala:** a liderança da comunidade monta as missas dela (podendo chamar servidores de outras comunidades que aceitam servir ali). Coordenadores podem montar/editar qualquer comunidade. |
-| RF-86 | **Escala paroquial do mês:** cada comunidade prepara o seu mês e marca como **pronta**. A escala paroquial só pode ser **publicada** para os servidores quando **todas as comunidades com missas no mês estiverem prontas**. Quem publica: coordenador ou Admin de Paróquia. Ajustes depois de publicada avisam só os servidores afetados. Servidores só veem o que está publicado. |
+| RF-86 | **Escala paroquial do mês:** cada comunidade prepara o seu mês e marca como **pronta**. A escala paroquial só pode ser **publicada** para os servidores quando **todas as comunidades ativas com missas no mês estiverem prontas**; uma comunidade desativada não conta, mesmo que ainda tenha missas. Quem publica: coordenador ou Admin de Paróquia. Ajustes depois de publicada avisam só os servidores afetados. Servidores só veem o que está publicado. |
 | RF-86a | Estados da escala de cada comunidade no mês: **não iniciada**, **em andamento**, **pronta**. A liderança pode reabrir uma escala pronta enquanto a paroquial não for publicada. |
 | RF-86b | **Painel de andamento do mês:** coordenadores, Admins e lideranças veem, para cada comunidade, o estado da escala, quantas missas já estão preenchidas e quais faltam — para saber **qual comunidade está travando** a escala paroquial (ex.: a Matriz atrasou). |
 | RF-86c | Coordenadores, Admins e lideranças podem **abrir e ver as escalas (rascunho) de todas as comunidades** antes da publicação. Só editam as que têm permissão. |
@@ -236,7 +236,7 @@ A primeira entrega cobre montar, marcar como pronta, publicar e ver. Ainda falta
 
 - **Pronta:** enquanto a paroquial não for publicada, a comunidade pronta só muda depois de reaberta. Depois de publicada, as mudanças são feitas direto e aparecem na hora; não se reabre. É possível marcar como pronta com missas sem escala (a tela avisa quantas).
 - **Missa que muda:** missa criada, restaurada ou com data, horário ou comunidade alterados devolve a comunidade daquele mês de **pronta** para **em andamento**, com o aviso "conferir". Quem já estava escalado continua, e o mês publicado continua publicado. Cancelar não muda o estado; missa cancelada não conta como faltante e sai dos conflitos.
-- **Publicar:** exige todas as comunidades com missas no mês prontas e as datas recorrentes do mês todas geradas. Vagas e missas sem escala não impedem; a confirmação mostra quantas há.
+- **Publicar:** exige todas as comunidades ativas com missas no mês prontas e as datas recorrentes do mês todas geradas. Vagas e missas sem escala não impedem; a confirmação mostra quantas há.
 - **Cadastro desativado:** continua nas escalas passadas. Nas futuras, a linha vira **vaga**: a equipe vê de quem era e os servidores veem só "Vaga".
 - **Contagens do RF-91:** "12 meses" são os 12 meses que terminam no mês da missa, contando o que já está montado (inclusive rascunhos), sem contar a própria missa nem as canceladas. "No mês" são as outras missas daquele mês em que a pessoa já está. **Mesmo horário** (RF-82) é o mesmo dia e hora de início.
 - **Turnos (RF-81):** ⏳ manhã até 10h59, meio-dia das 11h às 14h59 e noite a partir das 15h.
@@ -290,7 +290,7 @@ A primeira entrega cobre montar, marcar como pronta, publicar e ver. Ainda falta
 | RN-01 | Cada vínculo de coordenador ou liderança tem **uma pastoral**; a pessoa pode ter vários vínculos. |
 | RN-02 | A mesma pessoa pode ter vínculos em mais de uma paróquia, inclusive coordenando a mesma pastoral. |
 | RN-03 | Quem sai de uma paróquia só volta por convite. |
-| RN-03a | A escala paroquial do mês (por pastoral) só é publicada quando todas as comunidades com missas naquele mês estão com a escala **pronta**. |
+| RN-03a | A escala paroquial do mês (por pastoral) só é publicada quando todas as comunidades ativas com missas naquele mês estão com a escala **pronta**. |
 | RN-04 | Liderança que se desvincula fica sem vínculo; só volta por convite de um coordenador ou Admin. |
 | RN-05 | O último coordenador de uma pastoral pode sair; a pastoral aparece "sem coordenação" na página da paróquia para o Admin convidar outro. Lideranças continuam trabalhando. |
 | RN-06 | Toda paróquia tem pelo menos um Admin ativo. |
