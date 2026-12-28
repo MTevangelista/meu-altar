@@ -19,6 +19,13 @@ export default function DeleteAccountPage() {
 }
 
 type Impact = { parish_id: string; parish_name: string; impact: 'DELETES_PARISH' | 'NEEDS_ADMIN' };
+type LinkedServer = {
+  altar_server_id: string;
+  display_name: string;
+  is_self: boolean;
+  active: boolean;
+  keeps_access: boolean;
+};
 
 async function DeleteAccount() {
   const session = await getSession();
@@ -33,10 +40,15 @@ async function DeleteAccount() {
   }
 
   const supabase = await createServerSupabaseClient();
-  const { data, error } = await supabase.rpc('account_deletion_impact');
-  // Sem essa resposta não dá para avisar o que será apagado.
+  const [impactResult, serversResult] = await Promise.all([
+    supabase.rpc('account_deletion_impact'),
+    supabase.rpc('account_deletion_altar_servers'),
+  ]);
+  // Sem essas respostas não dá para avisar o que será apagado ou desativado.
+  const error = impactResult.error ?? serversResult.error;
   if (error) throw new Error(`Não foi possível conferir a conta: ${error.message}`);
-  const impacts = (data ?? []) as Impact[];
+  const impacts = (impactResult.data ?? []) as Impact[];
+  const servers = (serversResult.data ?? []) as LinkedServer[];
   const blocked = impacts.filter((item) => item.impact === 'NEEDS_ADMIN');
   const deleted = impacts.filter((item) => item.impact === 'DELETES_PARISH');
 
@@ -52,21 +64,7 @@ async function DeleteAccount() {
         </p>
       </section>
 
-      {session.altarServers.length > 0 && (
-        <section className="flex flex-col gap-2">
-          <h2 className={sectionTitleClassName}>O QUE CONTINUA NA PARÓQUIA</h2>
-          <div className={`${cardClassName} flex flex-col gap-2 text-sm leading-relaxed`}>
-            <p>
-              O cadastro de <strong>{session.altarServers.map((server) => server.display_name).join(', ')}</strong> não é
-              apagado. Você só deixa de ter acesso a ele.
-            </p>
-            {session.altarServers.some((server) => !server.isSelf) && (
-              <p className="text-muted">Seu nome e telefone continuam na ficha, como contato do responsável.</p>
-            )}
-            <p className="text-muted">Para desativar o cadastro, fale com a coordenação.</p>
-          </div>
-        </section>
-      )}
+      <LinkedServers servers={servers} />
 
       {deleted.length > 0 && (
         <p role="status" className="rounded-[10px] bg-danger-soft px-3 py-2.5 text-sm leading-relaxed text-danger">
@@ -89,5 +87,43 @@ async function DeleteAccount() {
         <DeleteAccountForm parishIdsToDelete={deleted.map((item) => item.parish_id)} />
       )}
     </>
+  );
+}
+
+// Os cadastros de servidor nunca são apagados aqui: sem outra conta com acesso, ficam desativados.
+function LinkedServers({ servers }: { servers: LinkedServer[] }) {
+  if (servers.length === 0) return null;
+  const names = (list: LinkedServer[]) => list.map((server) => server.display_name).join(', ');
+  const deactivated = servers.filter((server) => server.active && !server.keeps_access);
+  const kept = servers.filter((server) => server.active && server.keeps_access);
+  const inactive = servers.filter((server) => !server.active);
+
+  return (
+    <section className="flex flex-col gap-2">
+      <h2 className={sectionTitleClassName}>O QUE CONTINUA NA PARÓQUIA</h2>
+      <div className={`${cardClassName} flex flex-col gap-3 text-sm leading-relaxed`}>
+        <p>Nada é apagado dos cadastros de servidor. Você deixa de ter acesso a eles.</p>
+        {deactivated.length > 0 && (
+          <p>
+            {deactivated.length === 1 ? 'Será desativado' : 'Serão desativados'}: <strong>{names(deactivated)}</strong>.{' '}
+            {deactivated.length === 1 ? 'Sai' : 'Saem'} da lista de ativos e das próximas escalas. A coordenação pode reativar.
+          </p>
+        )}
+        {kept.length > 0 && (
+          <p>
+            {kept.length === 1 ? 'Continua ativo' : 'Continuam ativos'}: <strong>{names(kept)}</strong>, porque outro
+            responsável com conta cuida do cadastro.
+          </p>
+        )}
+        {inactive.length > 0 && (
+          <p>
+            {inactive.length === 1 ? 'Já está desativado' : 'Já estão desativados'}: <strong>{names(inactive)}</strong>.
+          </p>
+        )}
+        {servers.some((server) => !server.is_self) && (
+          <p className="text-muted">Seu nome e telefone continuam na ficha, como contato do responsável.</p>
+        )}
+      </div>
+    </section>
   );
 }

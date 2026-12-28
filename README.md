@@ -69,15 +69,15 @@ Aplicação web mobile-first para gerenciar os Servidores do Altar (Coroinhas e 
 
 ## Apagar a conta
 
-- **Tela** (`/account/delete`, com link no rodapé do início): a própria pessoa apaga o login, o perfil, os vínculos e os convites. Os cadastros de servidor continuam na paróquia, sem acesso.
-- O único Admin precisa convidar outro antes; a última pessoa apaga a paróquia junto. As regras ficam na RPC `delete_own_account`, que remove o usuário de `auth.users`.
+- **Tela** (`/account/delete`, com link no rodapé do início): a própria pessoa apaga o login, o perfil, os vínculos e os convites. Os cadastros de servidor continuam na paróquia: sem outro responsável com conta, são desativados; com outro, seguem ativos. A tela diz antes quais são uns e outros, a ficha avisa a equipe que a conta foi apagada, e a equipe pode reativar.
+- O único Admin precisa convidar outro antes; a última pessoa apaga a paróquia junto. As regras ficam na RPC `delete_own_account`, que remove o usuário de `auth.users`. A RPC `account_deletion_altar_servers` decide, para a tela e para a exclusão, o que acontece com cada cadastro.
 
 ## Ficha do servidor
 
 - **Ficha** (`/altar-servers/<id>`): abre ao tocar no servidor na lista ou, para o responsável e o próprio servidor, no início. Quem não tem acesso vê "não encontrado"; a equipe de outra comunidade só consulta.
 - **Habilidades:** Admin, coordenação da pastoral e liderança da comunidade de origem marcam e salvam, o que tira o servidor de "Aguardando habilidades". Funções de cerimoniário só para o cargo Cerimoniário.
 - **Editar** (`/altar-servers/<id>/edit`): a mesma equipe e o responsável (ou o próprio servidor) corrigem os dados, as comunidades e a disponibilidade. Só a equipe muda o cargo. Responsável com conta não é removido; sem conta, pode sair, mas um menor não perde o último.
-- **Desativar e reativar:** só a equipe. Nada é apagado.
+- **Desativar e reativar:** só a equipe. Nada é apagado. Apagar a única conta com acesso também desativa.
 - O cadastro só é criado e alterado por RPCs (convite, cadastro direto e ficha): a gravação direta nas tabelas do servidor é bloqueada.
 
 ## Testes e verificações
