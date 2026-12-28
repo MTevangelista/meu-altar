@@ -346,7 +346,7 @@ describe('deleting the parish when the last person leaves', () => {
     const roster = await scalar(`insert into public.roster (mass_id, ministry) values ($1, 'LECTORS') returning id`, [mass]);
     const entry = await scalar(`insert into public.roster_entry (roster_id) values ($1) returning id`, [roster]);
     await db.query(`insert into public.roster_entry_skill values ($1, $2)`, [entry, skill]);
-    await db.query(`insert into public.mass_excused_community values ($1, $2)`, [mass, main]);
+    await db.query(`insert into public.mass_excused_community (mass_id, community_id, ministry) values ($1, $2, 'LECTORS')`, [mass, main]);
     await db.query(`insert into public.attendance (mass_id, altar_server_id) values ($1, $2)`, [mass, server]);
     await db.query(`insert into public.swap_request (roster_entry_id, requested_by, suggested_substitute_id) values ($1, $2, $3)`, [entry, people.rita, server]);
     await db.query(`insert into public.community_month_roster (community_id, ministry, month) values ($1, 'LECTORS', '2027-01-01')`, [main]);

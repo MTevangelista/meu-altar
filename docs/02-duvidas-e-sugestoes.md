@@ -145,7 +145,7 @@ Você listou só as de Coroinhas. Deixei sugestões no [documento de requisitos]
 Se Admin, coordenadores e lideranças podem criar missas, a mesma missa pode ser criada duas vezes (uma pelo coordenador dos coroinhas, outra pelo dos leitores).
 
 - **Recomendação:** a missa é **uma só** para todas as pastorais; ao criar, o sistema avisa se já existe missa na mesma comunidade e horário. Cada pastoral só adiciona a **sua escala** a ela.
-- **Decisão:** ⏳ Assumido: uma missa para todas as pastorais. Confirmar. O cadastro de missas (28/12/2026) foi construído assim.
+- **Decisão:** ✅ Uma missa para todas as pastorais; cada uma monta a sua escala nela. Confirmada pelo usuário em 28/12/2026. O cadastro de missas e a escala foram construídos assim.
 
 ### Q19
 **Missas recorrentes entram no MVP?**

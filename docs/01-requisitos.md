@@ -1,6 +1,6 @@
 # Meu Altar — Documento de Requisitos
 
-> Versão 0.8 · 28/12/2026 — cadastro de missas avulsas e recorrentes. Antes: apagar a conta desativa os cadastros de servidor que ficariam sem ninguém com acesso; cadastro direto só para maiores de 18 anos e exclusão da própria conta; cadastro direto pela equipe e remoção de responsável sem conta; cadastro aberto: cada pessoa cria a sua paróquia (ver Q33 a Q36)
+> Versão 0.9 · 28/12/2026 — escala: montar, marcar como pronta, publicar e ver. Antes: cadastro de missas avulsas e recorrentes; apagar a conta desativa os cadastros de servidor que ficariam sem ninguém com acesso; cadastro direto só para maiores de 18 anos e exclusão da própria conta; cadastro direto pela equipe e remoção de responsável sem conta; cadastro aberto: cada pessoa cria a sua paróquia (ver Q33 a Q36)
 > As decisões (e as poucas premissas ainda a confirmar, marcadas com ⏳) estão em [02-duvidas-e-sugestoes.md](02-duvidas-e-sugestoes.md).
 > Referência real usada: escala dos Servidores do Altar da Paróquia Nossa Senhora de Fátima, dezembro/2026 (ver seção 9).
 
@@ -210,9 +210,9 @@ flowchart TD
 | RF-81 | Ao escolher servidores, o sistema mostra primeiro quem: tem a habilidade, pode servir naquela comunidade (origem ou outras comunidades) e está **disponível** naquele dia/turno. Dá para ignorar o filtro. |
 | RF-82 | O mesmo servidor não pode aparecer duas vezes na mesma escala (junta as funções). Aviso se estiver em outra missa no mesmo horário. |
 | RF-83 | **Escala atribuída a grupo:** em vez de uma lista, a escala pode indicar um grupo responsável (ex.: "Seminaristas") com texto livre. |
-| RF-84 | **Todos de Vestes:** por padrão, **todos os servidores ativos da pastoral na paróquia** (todas as comunidades) são convocados; quem monta pode desmarcar comunidades. Eles recebem a missa em "Minhas próximas missas" com a indicação "presença — de vestes"; os que têm função aparecem com a função. |
+| RF-84 | **Todos de Vestes:** por padrão, **todos os servidores ativos da pastoral na paróquia** (todas as comunidades) são convocados; quem monta pode desmarcar comunidades (a dispensa vale por missa **e pastoral**). Eles recebem a missa em "Minhas próximas missas" com a indicação "presença — de vestes"; os que têm função aparecem com a função. |
 | RF-85 | **Cada comunidade monta a sua escala:** a liderança da comunidade monta as missas dela (podendo chamar servidores de outras comunidades que aceitam servir ali). Coordenadores podem montar/editar qualquer comunidade. |
-| RF-86 | **Escala paroquial do mês:** cada comunidade prepara o seu mês e marca como **pronta**. A escala paroquial só pode ser **publicada** para os servidores quando **todas as comunidades com missas no mês estiverem prontas**. Quem publica: coordenador ou Admin de Paróquia. Ajustes depois de publicada avisam só os servidores afetados. Servidores só veem o que está publicado. |
+| RF-86 | **Escala paroquial do mês:** cada comunidade prepara o seu mês e marca como **pronta**. A escala paroquial só pode ser **publicada** para os servidores quando **todas as comunidades ativas com missas no mês estiverem prontas**; uma comunidade desativada não conta, mesmo que ainda tenha missas. Quem publica: coordenador ou Admin de Paróquia. Ajustes depois de publicada avisam só os servidores afetados. Servidores só veem o que está publicado. |
 | RF-86a | Estados da escala de cada comunidade no mês: **não iniciada**, **em andamento**, **pronta**. A liderança pode reabrir uma escala pronta enquanto a paroquial não for publicada. |
 | RF-86b | **Painel de andamento do mês:** coordenadores, Admins e lideranças veem, para cada comunidade, o estado da escala, quantas missas já estão preenchidas e quais faltam — para saber **qual comunidade está travando** a escala paroquial (ex.: a Matriz atrasou). |
 | RF-86c | Coordenadores, Admins e lideranças podem **abrir e ver as escalas (rascunho) de todas as comunidades** antes da publicação. Só editam as que têm permissão. |
@@ -229,6 +229,18 @@ flowchart TD
 | RF-94 | **Confirmar presença em missa Todos de Vestes:** o servidor/responsável confirma se vai (todos devem ir paramentados, mesmo sem função). Quem monta vê a lista de confirmados. |
 | RF-95 | **Avisar que não pode ir:** em uma missa em que está escalado, o servidor/responsável marca ausência com motivo opcional. A liderança da comunidade é avisada por e-mail e a função aparece como **vaga** na escala até alguém ser escalado. |
 | RF-96 | **Pedir troca:** o servidor pede para sair de uma missa e pode indicar um substituto (que tenha a habilidade). A liderança da comunidade aprova ou recusa; ao aprovar, a escala é atualizada e os envolvidos são avisados. |
+
+#### Como a escala funciona
+
+A primeira entrega cobre montar, marcar como pronta, publicar e ver. Ainda faltam: PDF/imagem, e-mails (inclusive o botão "Solicitar", RF-86e), lembretes e calendário; depois, confirmar presença, avisar ausência, pedir troca, o resumo do servidor (RF-90) e o painel de equilíbrio (RF-92).
+
+- **Pronta:** enquanto a paroquial não for publicada, a comunidade pronta só muda depois de reaberta. Depois de publicada, as mudanças são feitas direto e aparecem na hora; não se reabre. É possível marcar como pronta com missas sem escala (a tela avisa quantas).
+- **Missa que muda:** missa criada, restaurada ou com data, horário ou comunidade alterados devolve a comunidade daquele mês de **pronta** para **em andamento**, com o aviso "conferir". Quem já estava escalado continua, e o mês publicado continua publicado. Cancelar não muda o estado; missa cancelada não conta como faltante e sai dos conflitos.
+- **Publicar:** exige todas as comunidades ativas com missas no mês prontas e as datas recorrentes do mês todas geradas. Vagas e missas sem escala não impedem; a confirmação mostra quantas há.
+- **Cadastro desativado:** continua nas escalas passadas. Nas futuras, a linha vira **vaga**: a equipe vê de quem era e os servidores veem só "Vaga".
+- **Contagens do RF-91:** "12 meses" são os 12 meses que terminam no mês da missa, contando o que já está montado (inclusive rascunhos), sem contar a própria missa nem as canceladas. "No mês" são as outras missas daquele mês em que a pessoa já está. **Mesmo horário** (RF-82) é o mesmo dia e hora de início.
+- **Turnos (RF-81):** ⏳ manhã até 10h59, meio-dia das 11h às 14h59 e noite a partir das 15h.
+- **Duas pessoas na mesma escala:** cada gravação confere se a escala ainda é a que a pessoa está vendo; se outra mudou, a gravação é recusada e a tela recarrega.
 
 ### 4.10 Avisos e calendário
 
@@ -278,7 +290,7 @@ flowchart TD
 | RN-01 | Cada vínculo de coordenador ou liderança tem **uma pastoral**; a pessoa pode ter vários vínculos. |
 | RN-02 | A mesma pessoa pode ter vínculos em mais de uma paróquia, inclusive coordenando a mesma pastoral. |
 | RN-03 | Quem sai de uma paróquia só volta por convite. |
-| RN-03a | A escala paroquial do mês (por pastoral) só é publicada quando todas as comunidades com missas naquele mês estão com a escala **pronta**. |
+| RN-03a | A escala paroquial do mês (por pastoral) só é publicada quando todas as comunidades ativas com missas naquele mês estão com a escala **pronta**. |
 | RN-04 | Liderança que se desvincula fica sem vínculo; só volta por convite de um coordenador ou Admin. |
 | RN-05 | O último coordenador de uma pastoral pode sair; a pastoral aparece "sem coordenação" na página da paróquia para o Admin convidar outro. Lideranças continuam trabalhando. |
 | RN-06 | Toda paróquia tem pelo menos um Admin ativo. |
@@ -288,7 +300,7 @@ flowchart TD
 | RN-10 | Um servidor aparece no máximo uma vez por escala; funções acumuladas ficam na mesma linha. |
 | RN-11 | A sigla da comunidade é única dentro da paróquia. |
 | RN-11a | O nome na escala do servidor tem nome e sobrenome e é único por pastoral dentro da paróquia. |
-| RN-12 | Nada é excluído de verdade quando tem histórico (servidor, comunidade, missa com escala): usa-se desativação (ou cancelamento, no caso da missa; a avulsa sem escala pode ser excluída). As exceções são a paróquia sem ninguém (RF-27a) e a própria conta (RF-09): o que ela criou continua, sem autor. |
+| RN-12 | Nada é excluído de verdade quando tem histórico (servidor, comunidade, missa com escala — escala esvaziada não conta): usa-se desativação (ou cancelamento, no caso da missa; a avulsa sem escala pode ser excluída). As exceções são a paróquia sem ninguém (RF-27a) e a própria conta (RF-09): o que ela criou continua, sem autor. |
 | RN-13 | Toda ação de vincular/desvincular/remover/aprovar fica registrada (quem, quando). |
 
 ---
@@ -346,7 +358,7 @@ Os nomes no código (tabelas, colunas, valores) ficam **em inglês**; a tabela a
 | Habilidade / função | `skill` (`master_of_ceremonies_only` = só cerimoniário) e `altar_server_skill` |
 | Missa recorrente | `mass_recurrence` (`starts_on`/`ends_on` = início e fim; `generated_until` = até onde as datas já foram geradas) |
 | Celebração / missa | `mass` (`all_vested` = Todos de Vestes; `canceled` = cancelada; `recurrence_date` = data prevista pela recorrência; `edited` = alterada à mão) |
-| Comunidade dispensada do Todos de Vestes | `mass_excused_community` |
+| Comunidade dispensada do Todos de Vestes (por missa e pastoral) | `mass_excused_community` |
 | Escala / linha da escala / funções na linha | `roster` / `roster_entry` / `roster_entry_skill` |
 | Presença (Todos de Vestes) | `attendance` |
 | Pedido de troca | `swap_request` |
@@ -472,12 +484,14 @@ erDiagram
         uuid id
         enum ministry
         string assigned_group
+        uuid revision
     }
     COMMUNITY_MONTH_ROSTER {
         uuid community_id
         enum ministry
         date month
         enum status
+        bool needs_review
         uuid updated_by
     }
     PARISH_MONTH_ROSTER {
@@ -520,8 +534,9 @@ erDiagram
 - Missas são gravadas só por RPC. Data e hora são as do fuso `America/Sao_Paulo`. `recurrence_date` é única por recorrência e não muda quando a data ou o horário são alterados: por isso a geração não recria o que foi mexido. A geração não depende de tarefa agendada: ao abrir o mês, se faltam datas até o limite, a tela pede ao servidor para completá-las antes de mostrar a lista.
 - `skill.parish_id` nulo = habilidade padrão do sistema; preenchido = habilidade extra da paróquia. `sort_order` define a ordem na escala (Cerimoniário Principal primeiro, Naviculário por último).
 - `roster_entry.status`: `ASSIGNED`, `ABSENCE_REPORTED`, `SWAP_REQUESTED`. `attendance.status`: `PENDING`, `CONFIRMED`, `DECLINED`.
-- `roster.assigned_group` preenchido (ex.: "Seminaristas") = escala sem lista de servidores.
-- `community_month_roster.status`: `NOT_STARTED`, `IN_PROGRESS`, `READY`. `parish_month_roster.status`: `DRAFT`, `PUBLISHED`. Uma missa é visível aos servidores quando a `parish_month_roster` do mês dela está publicada.
+- `roster.assigned_group` preenchido (ex.: "Seminaristas") = escala sem lista de servidores. Só existe linha em `roster` quando há grupo ou algum servidor: esvaziada, ela é apagada e a missa volta a poder ser excluída.
+- Escalas, dispensas e estados do mês são gravados só por RPC. `roster.revision` muda a cada gravação (edição simultânea); `community_month_roster.needs_review` marca o mês que voltou de pronto porque uma missa mudou.
+- `community_month_roster.status`: `NOT_STARTED`, `IN_PROGRESS`, `READY`. `parish_month_roster.status`: `DRAFT`, `PUBLISHED`. Uma missa é visível aos servidores e responsáveis quando a `parish_month_roster` do mês dela, na pastoral deles, está publicada; a equipe vê todas.
 - Um `altar_server` pode não ter login próprio (criança): quem acessa é o responsável (`guardian.user_id`).
 - Dados completos do servidor (nascimento, telefone) só para a equipe da pastoral e para o próprio servidor/responsável; os demais membros da paróquia veem a view `altar_server_public` (nome na escala, sigla, foto).
 
