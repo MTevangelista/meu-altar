@@ -81,6 +81,8 @@ Aplicação web mobile-first para gerenciar os Servidores do Altar (Coroinhas e 
 - **Montar** (`/schedule/<id da missa>`): servidor com uma ou mais funções, ordem, grupo em texto livre e, no Todos de Vestes, as comunidades dispensadas. Os candidatos vêm ordenados por habilidade, comunidade e disponibilidade, depois por quem fez menos a função em 12 meses e está em menos missas no mês; dá para ignorar o filtro.
 - **Andamento** (`/schedule/progress`): estado de cada comunidade, missas preenchidas, faltantes e com vaga, conflitos de horário, marcar como pronta, reabrir e publicar.
 - **Início:** o servidor e o responsável veem as próximas missas dos meses publicados.
+- **PDF e imagem:** em `/schedule`, com o mês publicado. São gerados no servidor (`/api/schedule/pdf` e `/api/schedule/image`), com a sessão de quem pede; a fonte está em `src/assets/fonts/`.
+- **Calendário do celular:** "Adicionar ao calendário" baixa uma missa; em `/calendar` a pessoa gera o link de assinatura (`/api/calendar/feed/<token>.ics`), que o aplicativo de calendário busca sem login. O Google Agenda só alcança o link com o site publicado. O app não registra o token, mas os logs de acesso da hospedagem guardam o endereço pedido. As regras ficam nas RPCs de `supabase/migrations/*_calendar_feed.sql`.
 - Quem monta é quem gerencia a comunidade; quem publica é a coordenação da pastoral ou o Admin. As regras ficam nas RPCs de `supabase/migrations/*_rosters.sql` (a gravação direta nas tabelas de escala é bloqueada) e estão descritas em [docs/01-requisitos.md](docs/01-requisitos.md), seção 4.9.
 
 ## Apagar a conta
@@ -99,7 +101,8 @@ Aplicação web mobile-first para gerenciar os Servidores do Altar (Coroinhas e 
 ## Testes e verificações
 
 ```bash
-npm run db:test     # aplica as migrations num Postgres em memória (PGlite) e testa regras de acesso, convites, cadastros, a ficha do servidor, missas, escalas e a exclusão de conta
+npm run db:test     # aplica as migrations num Postgres em memória (PGlite) e testa regras de acesso, convites, cadastros, a ficha do servidor, missas, escalas, o link do calendário e a exclusão de conta
+npm test            # funções puras: o arquivo .ics e a paginação do PDF e da imagem
 npm run typecheck   # TypeScript
 npm run lint        # ESLint
 npm run build       # build de produção

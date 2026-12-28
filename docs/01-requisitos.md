@@ -232,7 +232,7 @@ flowchart TD
 
 #### Como a escala funciona
 
-A primeira entrega cobre montar, marcar como pronta, publicar e ver. Ainda faltam: PDF/imagem, e-mails (inclusive o botão "Solicitar", RF-86e), lembretes e calendário; depois, confirmar presença, avisar ausência, pedir troca, o resumo do servidor (RF-90) e o painel de equilíbrio (RF-92).
+As entregas até aqui cobrem montar, marcar como pronta, publicar e ver, o PDF e a imagem do mês (RF-89, RF-100) e o calendário (RF-103), descritos em 4.10. Ainda faltam: e-mails (inclusive o botão "Solicitar", RF-86e) e lembretes; depois, confirmar presença, avisar ausência, pedir troca, o resumo do servidor (RF-90) e o painel de equilíbrio (RF-92).
 
 - **Pronta:** enquanto a paroquial não for publicada, a comunidade pronta só muda depois de reaberta. Depois de publicada, as mudanças são feitas direto e aparecem na hora; não se reabre. É possível marcar como pronta com missas sem escala (a tela avisa quantas).
 - **Missa que muda:** missa criada, restaurada ou com data, horário ou comunidade alterados devolve a comunidade daquele mês de **pronta** para **em andamento**, com o aviso "conferir". Quem já estava escalado continua, e o mês publicado continua publicado. Cancelar não muda o estado; missa cancelada não conta como faltante e sai dos conflitos.
@@ -255,6 +255,21 @@ A primeira entrega cobre montar, marcar como pronta, publicar e ver. Ainda falta
 | RF-106 | O dia do lembrete é **configurável por paróquia** (padrão: 20). |
 | RF-107 | **Novos lembretes:** a partir do lembrete, quem ainda não marcou a escala da comunidade como pronta recebe novos avisos (sugestão: dias 25 e 28). Coordenadores e Admins recebem um resumo de quais comunidades estão atrasadas. |
 | RF-108 | O lembrete também aparece como aviso no topo do painel ("Escala de dezembro: 2 de 7 comunidades prontas"). |
+
+#### PDF e imagem do mês (RF-89, RF-100)
+
+- **Onde e quem:** em `/schedule`, quando o mês está **publicado**, para quem já o vê (equipe, servidor ou responsável). O servidor do site confere a sessão e o acesso antes de gerar. O filtro de comunidade vale no arquivo; o de servidor, não.
+- **Conteúdo:** paróquia, forania (se houver), pastoral e mês/ano; por missa, data, dia da semana, hora, título, comunidade, "Todos de Vestes" (com as comunidades dispensadas), "Nome (SIGLA)" e funções, grupo em texto livre. **Sem logos:** o cadastro ainda não guarda imagem da paróquia. Missa cancelada aparece marcada, sem nomes.
+- **Privacidade:** só nome de exibição, sigla e função. Cadastro desativado em missa futura sai como "Vaga", com a função que falta e sem o nome, mesmo quando quem exporta é da equipe.
+- **Formatos:** PDF em A4, com texto selecionável e número de página; imagens de 1080 px de largura, divididas quando o mês não cabe numa só (um mês com 40 missas cheias dá cerca de 8). Emojis e letras fora do alfabeto latino são retirados.
+- **No celular** abre o compartilhamento do aparelho; se o navegador não permitir, e no computador, o arquivo é baixado.
+
+#### Calendário (RF-103)
+
+- **Por missa:** "Adicionar ao calendário" em "Minhas próximas missas" baixa o `.ics` daquela missa.
+- **Link de assinatura** (`/calendar`): um por conta, com as missas da própria pessoa e dos dependentes, só de meses publicados, desde 30 dias atrás. Gerar outro invalida o anterior; desligar ou apagar a conta apaga. O link aparece só quando é gerado, porque o banco guarda apenas o hash do token. **Quem tiver o link vê essas missas**, sem login.
+- **Evento:** função (ou "Todos de Vestes") e título da missa, comunidade como local, nome do dependente. Sem dados de outras pessoas. Missa alterada atualiza o mesmo evento; cancelada continua no calendário, marcada como cancelada. Quem sai da escala deixa de ver o evento quando o calendário atualiza (o intervalo é decidido pelo aplicativo e pode passar de um dia).
+- **Duração:** ⏳ a missa não tem duração cadastrada; o evento dura **1 hora**.
 
 ### 4.11 Visibilidade por papel
 
@@ -331,7 +346,7 @@ A primeira entrega cobre montar, marcar como pronta, publicar e ver. Ainda falta
 | E-mail | Provedor com plano gratuito (ex.: Resend) |
 | Estado/cidade | API de localidades do IBGE |
 | Dioceses | Texto livre e opcional |
-| PDF/imagem da escala | Gerado no servidor a partir da mesma visão do mês |
+| PDF/imagem da escala | Gerado no servidor a partir da mesma visão do mês: `pdfkit` para o PDF, `next/og` para a imagem, fonte Inter no repositório |
 | Fotos de perfil | Supabase Storage, bucket privado com acesso só para membros da paróquia |
 | Lembretes agendados | Tarefa diária (Vercel Cron ou `pg_cron` do Supabase) que verifica o dia de lembrete de cada paróquia e envia os e-mails |
 
@@ -364,6 +379,7 @@ Os nomes no código (tabelas, colunas, valores) ficam **em inglês**; a tabela a
 | Pedido de troca | `swap_request` |
 | Escala da comunidade no mês | `community_month_roster` |
 | Escala paroquial do mês | `parish_month_roster` |
+| Link de assinatura do calendário (só o hash do token) | `calendar_feed` |
 | Auditoria | `audit_log` |
 
 ```mermaid

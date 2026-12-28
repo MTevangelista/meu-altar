@@ -23,12 +23,13 @@ A ideia é colocar no ar rápido algo que **substitua a planilha/mensagem de Wha
 - ✅ Cada comunidade monta o seu mês e marca como pronta; **painel de andamento** mostra qual comunidade falta; coordenador/Admin publica a escala paroquial quando todas estão prontas.
 - ✅ Visão consolidada da paróquia (mês atual e anteriores).
 - Servidor: confirmar presença em Todos de Vestes, avisar ausência, pedir troca.
-- E-mail ao publicar e ao mudar; adicionar ao calendário (.ics).
+- E-mail ao publicar e ao mudar.
+- ✅ Adicionar ao calendário (.ics): por missa e por link de assinatura.
 - Lembrete mensal (dia 20, configurável) para preparar a escala do mês seguinte, com novos lembretes às comunidades atrasadas.
 - ✅ "Minhas próximas missas".
 - Resumo do servidor (quantas vezes serviu em cada função).
 - ✅ Na montagem, candidatos ordenados por quem fez menos aquela função (equilíbrio).
-- Exportar escala do mês como PDF/imagem para WhatsApp.
+- ✅ Exportar escala do mês como PDF/imagem para WhatsApp.
 
 ## Antes de abrir ao público
 

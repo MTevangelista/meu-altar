@@ -172,7 +172,10 @@ async function UpcomingMasses({ servers }: { servers: Session['altarServers'] })
       ) : (
         <ul className="flex flex-col gap-2">
           {masses.slice(0, 8).map((mass) => (
-            <li key={`${mass.massId}-${mass.serverId}`}>
+            <li
+              key={`${mass.massId}-${mass.serverId}`}
+              className="overflow-hidden rounded-[14px] border border-line bg-white"
+            >
               <Link
                 href={scheduleHref({
                   parish: mass.parishId,
@@ -180,7 +183,7 @@ async function UpcomingMasses({ servers }: { servers: Session['altarServers'] })
                   month: mass.date.slice(0, 7),
                   server: mass.serverId,
                 })}
-                className={`${cardClassName} flex flex-col gap-1 hover:border-accent/40 hover:bg-line-soft`}
+                className="flex flex-col gap-1 p-4 pb-3 hover:bg-line-soft"
               >
                 <span className={`text-xs font-bold text-muted ${mass.canceled ? 'line-through' : ''}`}>
                   {formatDayHeading(mass.date)} · {formatTime(mass.time)} · {mass.communityAbbreviation}
@@ -194,10 +197,21 @@ async function UpcomingMasses({ servers }: { servers: Session['altarServers'] })
                   <span className="flex flex-wrap gap-1.5">{mass.canceled ? <CanceledBadge /> : <AllVestedBadge />}</span>
                 )}
               </Link>
+              {/* Download de arquivo: link comum, sem a navegação do Next. */}
+              <a
+                href={`/api/calendar/mass/${mass.massId}?server=${mass.serverId}`}
+                download
+                className="flex min-h-11 items-center border-t border-line-soft px-4 text-[13px] font-semibold text-accent hover:bg-line-soft"
+              >
+                Adicionar ao calendário
+              </a>
             </li>
           ))}
         </ul>
       )}
+      <Link href="/calendar" className="self-start text-[13px] font-semibold text-accent hover:underline">
+        Assinar no calendário do celular →
+      </Link>
     </section>
   );
 }
