@@ -63,7 +63,7 @@ async function DeleteAccount() {
             {session.altarServers.some((server) => !server.isSelf) && (
               <p className="text-muted">Seu nome e telefone continuam na ficha, como contato do responsável.</p>
             )}
-            <p className="text-muted">Para desativar o cadastro ou apagar esses dados, fale com a coordenação.</p>
+            <p className="text-muted">Para desativar o cadastro, fale com a coordenação.</p>
           </div>
         </section>
       )}
