@@ -1,6 +1,6 @@
 # Meu Altar — Documento de Requisitos
 
-> Versão 0.7 · 28/12/2026 — apagar a conta desativa os cadastros de servidor que ficariam sem ninguém com acesso. Antes: cadastro direto só para maiores de 18 anos e exclusão da própria conta; cadastro direto pela equipe e remoção de responsável sem conta; cadastro aberto: cada pessoa cria a sua paróquia (ver Q33 a Q36)
+> Versão 0.8 · 28/12/2026 — cadastro de missas avulsas e recorrentes. Antes: apagar a conta desativa os cadastros de servidor que ficariam sem ninguém com acesso; cadastro direto só para maiores de 18 anos e exclusão da própria conta; cadastro direto pela equipe e remoção de responsável sem conta; cadastro aberto: cada pessoa cria a sua paróquia (ver Q33 a Q36)
 > As decisões (e as poucas premissas ainda a confirmar, marcadas com ⏳) estão em [02-duvidas-e-sugestoes.md](02-duvidas-e-sugestoes.md).
 > Referência real usada: escala dos Servidores do Altar da Paróquia Nossa Senhora de Fátima, dezembro/2026 (ver seção 9).
 
@@ -194,12 +194,13 @@ flowchart TD
 
 | ID | Requisito |
 |---|---|
-| RF-70 | Admins, coordenadores e lideranças cadastram missas com: comunidade, data, horário, **título/celebração** (ex.: "2º Domingo do Advento", "Missa da Graça", "Tríduo de Guadalupe", "Solenidade – Natal do Senhor"), tipo (dominical, semanal, solenidade, festa, devoção, especial), **Todos de Vestes** (sim/não) e observação. |
-| RF-71 | O dia da semana é calculado; para missa de sábado à tarde/noite o sistema sugere "Sábado (Vésperas do Domingo)". |
-| RF-72 | Liderança só cadastra missas na sua comunidade. |
-| RF-73 | **Missas recorrentes:** cadastrar uma vez "toda terça às 19h na Matriz — Missa da Graça" e o sistema gera as datas. Alterar ou cancelar uma data sem mexer nas outras. |
-| RF-74 | A missa é **única para todas as pastorais**: cada pastoral monta a sua escala dentro da mesma missa. Ao cadastrar, o sistema avisa se já existe missa na mesma comunidade e horário. |
-| RF-75 | Cancelar uma missa avisa os servidores já escalados. |
+| RF-70 | Admins, coordenadores e lideranças cadastram missas com: comunidade, data, horário, **título/celebração** (opcional; ex.: "2º Domingo do Advento", "Missa da Graça", "Tríduo de Guadalupe", "Solenidade – Natal do Senhor"), tipo (dominical, semanal, solenidade, festa, devoção, especial), **Todos de Vestes** (sim/não) e observação. Só em comunidade ativa. Missa nova ou mudança de data só de hoje em diante, até dois anos à frente; uma missa que já passou ainda pode ser corrigida. |
+| RF-71 | O dia da semana é calculado; para missa de sábado à tarde/noite (a partir do meio-dia) o sistema sugere o título "Sábado (Vésperas do Domingo)". |
+| RF-72 | Liderança só cadastra e altera missas na sua comunidade, mas vê as da paróquia toda. Coordenadores de qualquer pastoral alteram as de qualquer comunidade. |
+| RF-73 | **Missas recorrentes:** cadastrar uma vez "toda terça às 19h na Matriz — Missa da Graça", com início e fim opcional, e o sistema gera as datas até o último dia do mês que está **12 meses à frente** (o limite avança a cada mês). Alterar ou cancelar uma data sem mexer nas outras. Editar ou encerrar a recorrente muda só as datas **futuras** que não foram alteradas nem canceladas à mão e que não têm escala; o passado nunca muda. Uma data alterada ou cancelada não é recriada. |
+| RF-74 | A missa é **única para todas as pastorais**: cada pastoral monta a sua escala dentro da mesma missa. Ao cadastrar (ou mudar de comunidade, data ou horário), o sistema avisa se já existe missa na mesma comunidade e horário e deixa continuar. |
+| RF-75 | Cancelar uma missa avisa os servidores já escalados. *(O aviso entra com a montagem da escala.)* |
+| RF-76 | **Cancelar, restaurar e excluir:** cancelar e restaurar pedem confirmação; a missa cancelada continua na lista, identificada. Só a missa avulsa sem escala pode ser excluída (RN-12); a data de uma recorrente é cancelada. |
 
 ### 4.9 Escalas
 
@@ -254,6 +255,7 @@ flowchart TD
 | Convidar/remover liderança | — | ✅ | ✅ pastoral | — | — |
 | Convidar servidor | — | ✅ | ✅ pastoral | ✅ comunidade | — |
 | Cadastrar servidor adulto direto, sem convite | — | ✅ | ✅ pastoral | ✅ comunidade | — |
+| Ver o cadastro de missas da paróquia | — | ✅ | ✅ | ✅ | — |
 | CRUD de missas | — | ✅ | ✅ | ✅ comunidade | — |
 | Criar/editar escala | — | ✅ | ✅ pastoral | ✅ pastoral + comunidade | — |
 | Ver escalas (mês atual e anteriores) | — | ✅ todas | ✅ pastoral | ✅ pastoral | ✅ publicadas da pastoral |
@@ -286,7 +288,7 @@ flowchart TD
 | RN-10 | Um servidor aparece no máximo uma vez por escala; funções acumuladas ficam na mesma linha. |
 | RN-11 | A sigla da comunidade é única dentro da paróquia. |
 | RN-11a | O nome na escala do servidor tem nome e sobrenome e é único por pastoral dentro da paróquia. |
-| RN-12 | Nada é excluído de verdade quando tem histórico (servidor, comunidade, missa com escala): usa-se desativação. As exceções são a paróquia sem ninguém (RF-27a) e a própria conta (RF-09): o que ela criou continua, sem autor. |
+| RN-12 | Nada é excluído de verdade quando tem histórico (servidor, comunidade, missa com escala): usa-se desativação (ou cancelamento, no caso da missa; a avulsa sem escala pode ser excluída). As exceções são a paróquia sem ninguém (RF-27a) e a própria conta (RF-09): o que ela criou continua, sem autor. |
 | RN-13 | Toda ação de vincular/desvincular/remover/aprovar fica registrada (quem, quando). |
 
 ---
@@ -342,8 +344,8 @@ Os nomes no código (tabelas, colunas, valores) ficam **em inglês**; a tabela a
 | Outras comunidades onde pode servir | `altar_server_community` |
 | Disponibilidade / turno | `availability` / `shift`: `MORNING`, `MIDDAY`, `EVENING` |
 | Habilidade / função | `skill` (`master_of_ceremonies_only` = só cerimoniário) e `altar_server_skill` |
-| Missa recorrente | `mass_recurrence` |
-| Celebração / missa | `mass` (`all_vested` = Todos de Vestes) |
+| Missa recorrente | `mass_recurrence` (`starts_on`/`ends_on` = início e fim; `generated_until` = até onde as datas já foram geradas) |
+| Celebração / missa | `mass` (`all_vested` = Todos de Vestes; `canceled` = cancelada; `recurrence_date` = data prevista pela recorrência; `edited` = alterada à mão) |
 | Comunidade dispensada do Todos de Vestes | `mass_excused_community` |
 | Escala / linha da escala / funções na linha | `roster` / `roster_entry` / `roster_entry_skill` |
 | Presença (Todos de Vestes) | `attendance` |
@@ -449,14 +451,22 @@ erDiagram
         smallint weekday
         time start_time
         string title
+        enum mass_type
+        bool all_vested
+        date starts_on
+        date ends_on
+        date generated_until
     }
     MASS {
         uuid id
         timestamp starts_at
+        date recurrence_date
         string title
         enum mass_type
         bool all_vested
         string notes
+        bool canceled
+        bool edited
     }
     ROSTER {
         uuid id
@@ -507,6 +517,7 @@ erDiagram
 ```
 
 - `membership.is_lead` é só o título "Principal". Admin de Paróquia não tem `ministry`; liderança sempre tem `community_id`.
+- Missas são gravadas só por RPC. Data e hora são as do fuso `America/Sao_Paulo`. `recurrence_date` é única por recorrência e não muda quando a data ou o horário são alterados: por isso a geração não recria o que foi mexido. A geração não depende de tarefa agendada: ao abrir o mês, se faltam datas até o limite, a tela pede ao servidor para completá-las antes de mostrar a lista.
 - `skill.parish_id` nulo = habilidade padrão do sistema; preenchido = habilidade extra da paróquia. `sort_order` define a ordem na escala (Cerimoniário Principal primeiro, Naviculário por último).
 - `roster_entry.status`: `ASSIGNED`, `ABSENCE_REPORTED`, `SWAP_REQUESTED`. `attendance.status`: `PENDING`, `CONFIRMED`, `DECLINED`.
 - `roster.assigned_group` preenchido (ex.: "Seminaristas") = escala sem lista de servidores.

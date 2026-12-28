@@ -43,6 +43,7 @@ async function Dashboard() {
       ? [
           { href: '/invitations', title: 'Convites', description: 'Convidar servidores e equipe' },
           { href: '/altar-servers', title: 'Servidores', description: 'Cadastros e quem aguarda habilidades' },
+          { href: '/masses', title: 'Missas', description: 'Calendário do mês e recorrentes' },
         ]
       : []),
   ];
