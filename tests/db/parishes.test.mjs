@@ -342,7 +342,7 @@ describe('deleting the parish when the last person leaves', () => {
 
     // Uma linha em cada tabela da paróquia, inclusive as das próximas fases.
     const recurrence = await scalar(`insert into public.mass_recurrence (community_id, weekday, start_time) values ($1, 2, '19:00') returning id`, [main]);
-    const mass = await scalar(`insert into public.mass (community_id, recurrence_id, starts_at) values ($1, $2, now()) returning id`, [main, recurrence]);
+    const mass = await scalar(`insert into public.mass (community_id, recurrence_id, recurrence_date, starts_at) values ($1, $2, current_date, now()) returning id`, [main, recurrence]);
     const roster = await scalar(`insert into public.roster (mass_id, ministry) values ($1, 'LECTORS') returning id`, [mass]);
     const entry = await scalar(`insert into public.roster_entry (roster_id) values ($1) returning id`, [roster]);
     await db.query(`insert into public.roster_entry_skill values ($1, $2)`, [entry, skill]);

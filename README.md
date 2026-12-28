@@ -67,6 +67,14 @@ Aplicação web mobile-first para gerenciar os Servidores do Altar (Coroinhas e 
 - **Cadastro direto** (`/altar-servers/new`): Admin, coordenação e liderança cadastram sem convite, **só maiores de 18 anos**, nas pastorais e comunidades que gerenciam. Menores entram por convite, com a autorização do responsável. Ligar uma conta a esse cadastro depois ainda não existe: um convite criaria outro.
 - As regras ficam nas RPCs de `supabase/migrations/*_invitations.sql`; o banco guarda só o hash do token.
 
+## Missas
+
+- **Calendário** (`/masses`, com atalho no início): Admin, coordenação e liderança veem o mês da paróquia toda, por dia, com filtro por comunidade, "Todos de Vestes" em destaque e canceladas identificadas. A liderança só altera a sua comunidade.
+- **Missa** (`/masses/new`, `/masses/<id>`): comunidade, data, hora, título, tipo, Todos de Vestes e observação. Já havendo missa na comunidade e horário, a tela avisa e deixa continuar. Cancelar e restaurar pedem confirmação; só a avulsa sem escala é excluída.
+- **Recorrentes** (`/masses/recurring`): "toda terça às 19h", com início e fim opcional. Editar ou encerrar muda só as datas futuras que ninguém alterou nem cancelou e que não têm escala.
+- **Datas geradas:** até o último dia do mês que está 12 meses à frente, sem cron. Quando o mês vira, a primeira pessoa da equipe que abrir o calendário completa as datas antes de a lista aparecer. Uma tela nova que liste missas precisa fazer o mesmo (`mass_horizon_pending` e `extend_mass_recurrences`).
+- As regras ficam nas RPCs de `supabase/migrations/*_masses.sql`; a gravação direta em `mass` e `mass_recurrence` é bloqueada. Datas e horários são os de `America/Sao_Paulo`.
+
 ## Apagar a conta
 
 - **Tela** (`/account/delete`, com link no rodapé do início): a própria pessoa apaga o login, o perfil, os vínculos e os convites. Os cadastros de servidor continuam na paróquia: sem outro responsável com conta, são desativados; com outro, seguem ativos. A tela diz antes quais são uns e outros, a ficha avisa a equipe que a conta foi apagada, e a equipe pode reativar.
@@ -83,7 +91,7 @@ Aplicação web mobile-first para gerenciar os Servidores do Altar (Coroinhas e 
 ## Testes e verificações
 
 ```bash
-npm run db:test     # aplica as migrations num Postgres em memória (PGlite) e testa regras de acesso, convites, cadastros, a ficha do servidor e a exclusão de conta
+npm run db:test     # aplica as migrations num Postgres em memória (PGlite) e testa regras de acesso, convites, cadastros, a ficha do servidor, missas e a exclusão de conta
 npm run typecheck   # TypeScript
 npm run lint        # ESLint
 npm run build       # build de produção

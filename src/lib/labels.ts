@@ -74,3 +74,14 @@ export function isBrazilianState(value: string): value is BrazilianState {
 
 // Parentesco dos responsáveis (o banco guarda o texto).
 export const RELATIONSHIPS = ['Mãe', 'Pai', 'Avó', 'Avô', 'Tia', 'Tio', 'Irmã', 'Irmão', 'Responsável legal', 'Outro'] as const;
+
+export const MASS_TYPE_LABELS = {
+  SUNDAY: 'Dominical',
+  WEEKDAY: 'Semanal',
+  SOLEMNITY: 'Solenidade',
+  FEAST: 'Festa',
+  DEVOTION: 'Devoção',
+  SPECIAL: 'Especial',
+} as const;
+
+export type MassType = keyof typeof MASS_TYPE_LABELS;

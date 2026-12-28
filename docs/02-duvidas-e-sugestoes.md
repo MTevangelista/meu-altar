@@ -145,14 +145,14 @@ Você listou só as de Coroinhas. Deixei sugestões no [documento de requisitos]
 Se Admin, coordenadores e lideranças podem criar missas, a mesma missa pode ser criada duas vezes (uma pelo coordenador dos coroinhas, outra pelo dos leitores).
 
 - **Recomendação:** a missa é **uma só** para todas as pastorais; ao criar, o sistema avisa se já existe missa na mesma comunidade e horário. Cada pastoral só adiciona a **sua escala** a ela.
-- **Decisão:** ⏳ Assumido: uma missa para todas as pastorais. Confirmar.
+- **Decisão:** ⏳ Assumido: uma missa para todas as pastorais. Confirmar. O cadastro de missas (28/12/2026) foi construído assim.
 
 ### Q19
 **Missas recorrentes entram no MVP?**
 Sem isso, alguém precisa cadastrar cada domingo manualmente.
 
 - **Recomendação:** sim, no MVP — é o que mais economiza tempo.
-- **Decisão:** ⏳ Assumido: sim. A escala real tem padrões fixos (Missa da Graça toda terça 19h, Devoção a São José toda quarta 19h, domingos 7h/18h na Matriz). Confirmar.
+- **Decisão:** ⏳ Assumido: sim. A escala real tem padrões fixos (Missa da Graça toda terça 19h, Devoção a São José toda quarta 19h, domingos 7h/18h na Matriz). Confirmar. As recorrentes entraram no cadastro de missas (28/12/2026).
 
 ### Q20
 **O servidor pode ver a escala completa ou só a dele?**
