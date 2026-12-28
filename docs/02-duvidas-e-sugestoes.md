@@ -22,6 +22,7 @@ O coordenador dos Coroinhas cadastra a Paróquia São José. Depois o Master cri
 - Opção C: um coordenador já vinculado convida o coordenador principal de outra pastoral.
 - **Recomendação:** A + B. O Master informa a paróquia quando já souber; se não, o coordenador busca e pede para entrar.
 - **Decisão:** ✅ Opção B — pedido de entrada pelo código; um coordenador já vinculado aprova.
+- **Revisto em 27/12/2026:** ✅ sem código nem pedido de entrada: o Admin da paróquia convida o coordenador (Q33).
 
 ### Q3
 **Qual a diferença de permissões entre Coordenador Principal e Sub-coordenador?**
@@ -34,6 +35,7 @@ O coordenador dos Coroinhas cadastra a Paróquia São José. Depois o Master cri
 
 - **Recomendação:** só permitir a saída do Coordenador Principal se ele transferir o papel antes; se não houver ninguém, a pastoral fica "sem coordenação" e o Master/Admin da paróquia é avisado e pode convidar um novo.
 - **Decisão:** ⏳ Assumido provisoriamente: pode sair, a pastoral fica sem coordenação e o Master é avisado (sem exigir transferência, já que todos têm as mesmas permissões). Confirmar.
+- **Revisto em 27/12/2026:** ✅ pode sair; a pastoral aparece "sem coordenação" para o **Admin da paróquia**, não mais para o Master.
 
 ### Q5
 **Um coordenador que saiu da paróquia pode cadastrar uma paróquia nova?**
@@ -41,6 +43,7 @@ Pelo texto, ele só pode esperar outro coordenador convidá-lo. Mas e se ele for
 
 - **Recomendação:** sim, pode cadastrar uma nova (com a checagem de duplicidade), ou pedir para entrar numa existente (Q2-B).
 - **Decisão:** ✅ Pode pedir entrada numa paróquia existente, mas **só cadastra paróquia nova com autorização do Master** (pedido de nova paróquia).
+- **Revisto em 27/12/2026:** ✅ qualquer pessoa cria paróquia, sem autorização (Q33).
 
 ### Q6
 **O Admin de Paróquia é ligado a qual paróquia, e por quem?**
@@ -48,6 +51,7 @@ O Master cria a conta, mas quem diz de qual paróquia ele é? Padres são transf
 
 - **Recomendação:** o Master informa a paróquia no convite; um coordenador principal também pode convidar Admins para a sua paróquia (o Master não vira gargalo). Admin pode ter mais de uma paróquia (ex.: padre que atende duas).
 - **Decisão:** ✅ Só o Master cria e vincula Admins (pode haver mais de uma paróquia por Admin).
+- **Revisto em 27/12/2026:** ✅ quem cria a paróquia é Admin e convida outros Admins (Q34).
 
 ### Q7
 **O Admin cria/edita escalas ou só visualiza?**
@@ -62,6 +66,7 @@ Se o app crescer para outras paróquias, todo coordenador principal novo depende
 
 - **Recomendação:** permitir vários Masters. No futuro, um formulário público "Quero usar o Meu Altar na minha paróquia" que cai numa fila de aprovação do Master.
 - **Decisão:** ⏳ Assumido: pode haver mais de um Master. Formulário público fica para a fase 3.
+- **Revisto em 27/12/2026:** ✅ o Master deixa de ser gargalo: não aprova mais nada, só dá suporte (Q35).
 
 ---
 
@@ -179,6 +184,7 @@ E-mail é pouco lido por jovens; WhatsApp é o canal real, mas a API oficial tem
 
 - **Recomendação:** importar a lista de dioceses **uma vez** para o banco (seed), organizada por regional, e permitir digitação manual quando não encontrar (revisada pelo Master). Uma tarefa técnica separada verifica qual a melhor fonte.
 - **Decisão:** ✅ Lista própria importada + digitação manual revisada pelo Master.
+- **Revisto em 27/12/2026:** ✅ texto livre e opcional, sem lista nem revisão.
 
 ### Q24
 **Formato do código da paróquia?**
@@ -186,6 +192,7 @@ Um hash longo (ex.: `a3f9c2e1...`) é difícil de ditar por telefone.
 
 - **Recomendação:** código curto, sem caracteres ambíguos (sem 0/O, 1/I), ex.: `PAR-7K3QX9`, + link e QR Code. Internamente o banco usa UUID.
 - **Decisão:** ✅ Código curto.
+- **Revisto em 27/12/2026:** ✅ o código deixa de existir: a entrada é só por convite.
 
 ---
 
@@ -248,6 +255,32 @@ Você pediu o lembrete para coordenadores e Admins. Como quem monta a escala de 
 
 - **Decisão:** ✅ O servidor informa o **cargo** (Coroinha ou Cerimoniário) no cadastro; a coordenação pode corrigir depois se ele escolher errado. As **habilidades** não são informadas pelo servidor: coordenação, liderança ou Admin preenchem depois do cadastro. Funções de cerimoniário (Cerimoniário Principal, Aux. Ambão, Aux. Credência, Aux. Coroinhas) só vão para cerimoniários; cerimoniários também fazem qualquer função de coroinha.
 - **Também ajustado:** a Matriz é a Comunidade Nossa Senhora de Fátima, sigla **NSF**; o botão "Cobrar" do painel virou **"Solicitar"**; na montagem, cada candidato mostra quantas vezes fez a função nos **últimos 12 meses** e em quantas missas já está escalado no mês, com uma nota explicando as duas colunas.
+
+---
+
+## H. Cadastro aberto (27/12/2026)
+
+### Q33
+**Quem pode criar uma paróquia?**
+No modelo anterior tudo dependia do Master: convite, autorização e código. Isso impedia o app de crescer e de ser vendido no futuro.
+
+- **Decisão:** ✅ Cadastro aberto. A pessoa cria a conta e escolhe **Criar minha paróquia** ou **Fui convidado**. Cada paróquia é uma organização isolada; várias podem ter o mesmo nome.
+- **Consequência aceita:** se duas pastorais da mesma paróquia criarem organizações separadas, as missas são cadastradas duas vezes e não há como juntar. A tela de cadastro avisa para pedir um convite se a paróquia já usa o app.
+
+### Q34
+**O que pode quem cria a paróquia?**
+
+- **Decisão:** ✅ Vira **Admin de Paróquia** e cuida de tudo nela, inclusive convidar e remover coordenadores e outros Admins. Pode também coordenar uma pastoral. O último Admin não pode sair enquanto houver outra pessoa na paróquia; se ele for a última pessoa, a paróquia é apagada quando ele sai.
+
+### Q35
+**Para que serve o Master agora?**
+
+- **Decisão:** ✅ Só suporte da plataforma: vê a lista de paróquias, corrige dados a pedido e convida um Admin quando a paróquia perdeu o acesso.
+
+### Q36
+**Como o app vai ser cobrado?**
+
+- **Decisão:** ⏳ Nada agora. O plano será da paróquia, não da pessoa. Falta definir preço, limites do plano gratuito e forma de pagamento.
 
 ---
 

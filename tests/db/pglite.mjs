@@ -15,9 +15,13 @@ const SUPABASE_ENVIRONMENT = `
   create role authenticated nologin;
   create role service_role nologin bypassrls;
   grant usage on schema public, extensions, auth to anon, authenticated, service_role;
-  alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
-  alter default privileges in schema public grant all on sequences to anon, authenticated, service_role;
-  alter default privileges in schema public grant execute on functions to anon, authenticated, service_role;
+  -- As extensões do Supabase seguem liberadas; por isso esta vem antes da restrição abaixo.
+  create extension unaccent with schema extensions;
+
+  -- Projetos novos do Supabase não liberam mais tabelas e funções para a API sozinhos: cada migration
+  -- precisa do próprio GRANT (https://github.com/orgs/supabase/discussions/45329). O PUBLIC também perde
+  -- o EXECUTE aqui para o teste acusar qualquer função que dependa do padrão.
+  alter default privileges revoke execute on functions from public;
 
   create table auth.users (
     id uuid primary key default gen_random_uuid(),

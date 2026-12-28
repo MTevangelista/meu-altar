@@ -1,7 +1,10 @@
+import Link from 'next/link';
 import { Suspense } from 'react';
 import { signOut } from '@/app/login/actions';
-import { getSession } from '@/lib/data/session';
-import { MEMBERSHIP_ROLE_LABELS, MINISTRY_LABELS } from '@/lib/labels';
+import { ReceivedInvitations } from '@/app/invitations/received/received-invitations';
+import { getReceivedInvitations, type ReceivedInvitation } from '@/lib/data/invitation';
+import { getSession, type Session } from '@/lib/data/session';
+import { GREETING_ROLE_LABELS, MEMBERSHIP_ROLE_LABELS, MINISTRY_LABELS } from '@/lib/labels';
 
 export default function HomePage() {
   return (
@@ -13,10 +16,36 @@ export default function HomePage() {
   );
 }
 
+// Conta sem nome (ex.: criada pelo painel do Supabase): cumprimenta pelo papel, nunca pelo e-mail.
+function greetingRole(session: Session, invitations: ReceivedInvitation[]): string | null {
+  for (const role of ['PARISH_ADMIN', 'COORDINATOR', 'COMMUNITY_LEADER'] as const) {
+    if (session.memberships.some((membership) => membership.role === role)) return GREETING_ROLE_LABELS[role];
+  }
+  if (session.altarServers.some((server) => server.isSelf)) return GREETING_ROLE_LABELS.ALTAR_SERVER;
+  if (session.altarServers.length > 0) return 'Responsável';
+  return invitations.length > 0 ? GREETING_ROLE_LABELS[invitations[0].role] : null;
+}
+
 async function Dashboard() {
-  const session = await getSession();
-  const firstName = session.name.split(' ')[0] || session.email;
-  const hasNothing = !session.isMaster && session.memberships.length === 0 && session.altarServers.length === 0;
+  const [session, invitations] = await Promise.all([getSession(), getReceivedInvitations()]);
+  const greetingName = session.name.trim().split(/\s+/)[0] || greetingRole(session, invitations);
+  const isFirstAccess = !session.isMaster && session.memberships.length === 0 && session.altarServers.length === 0;
+
+  const parishes = [...new Map(session.memberships.map((membership) => [membership.parish.id, membership.parish])).values()];
+  const shortcuts = [
+    ...(session.isMaster ? [{ href: '/master', title: 'Suporte', description: 'Paróquias que usam o app' }] : []),
+    ...parishes.map((parish) => ({
+      href: `/parishes/${parish.id}`,
+      title: parishes.length === 1 ? 'Paróquia' : parish.name,
+      description: parishes.length === 1 ? `${parish.name} · comunidades e equipe` : 'Comunidades e equipe',
+    })),
+    ...(session.memberships.length > 0
+      ? [
+          { href: '/invitations', title: 'Convites', description: 'Convidar servidores e equipe' },
+          { href: '/altar-servers', title: 'Servidores', description: 'Cadastros e quem aguarda habilidades' },
+        ]
+      : []),
+  ];
 
   return (
     <>
@@ -27,22 +56,32 @@ async function Dashboard() {
               MASTER
             </span>
           )}
-          <h1 className="text-[22px] font-bold">Olá, {firstName}</h1>
+          <h1 className="text-[22px] font-bold">{greetingName ? `Olá, ${greetingName}` : 'Olá!'}</h1>
         </div>
         <form action={signOut}>
-          <button type="submit" className="h-10 rounded-[10px] border border-line bg-white px-3 text-sm font-semibold">
+          <button type="submit" className="h-10 rounded-[10px] border border-line bg-white px-3 text-sm font-semibold hover:bg-line-soft">
             Sair
           </button>
         </form>
       </header>
 
-      {hasNothing && (
-        <section className="rounded-[14px] border border-line bg-white p-4 text-sm leading-relaxed">
-          <p className="font-semibold">Sua conta ainda não está ligada a nenhuma paróquia.</p>
-          <p className="mt-1 text-muted">
-            Peça um convite à coordenação ou à liderança da sua pastoral. Quando aceitar o convite, ele aparece aqui.
-          </p>
-        </section>
+      <ReceivedInvitations invitations={invitations} />
+
+      {isFirstAccess && <FirstAccess hasInvitations={invitations.length > 0} />}
+
+      {shortcuts.length > 0 && (
+        <nav className="grid grid-cols-2 gap-3">
+          {shortcuts.map((shortcut) => (
+            <Link
+              key={shortcut.href}
+              href={shortcut.href}
+              className="flex flex-col gap-1 rounded-[14px] border border-line bg-white p-4 hover:border-accent/40 hover:bg-line-soft"
+            >
+              <strong className="text-[15px]">{shortcut.title}</strong>
+              <span className="text-xs leading-snug text-muted">{shortcut.description}</span>
+            </Link>
+          ))}
+        </nav>
       )}
 
       {session.memberships.length > 0 && (
@@ -78,6 +117,52 @@ async function Dashboard() {
           </ul>
         </section>
       )}
+
+      {!isFirstAccess && (
+        <Link href="/parishes/new" className="self-center text-[13px] font-semibold text-accent hover:underline">
+          {parishes.length > 0 ? 'Criar outra paróquia' : 'Criar uma paróquia'}
+        </Link>
+      )}
     </>
+  );
+}
+
+const FIRST_ACCESS_OPTIONS = [
+  {
+    href: '/parishes/new',
+    title: 'Criar minha paróquia',
+    description: 'Você administra: cadastra as comunidades e convida coordenadores, lideranças e servidores.',
+  },
+  {
+    href: '/invitations/received',
+    title: 'Fui convidado',
+    description: 'A sua paróquia já usa o Meu Altar e você vai entrar na equipe, servir ou cadastrar um filho.',
+  },
+];
+
+// Primeira entrada (RF-04): o tipo da conta é a escolha entre criar uma paróquia e entrar numa que já existe.
+function FirstAccess({ hasInvitations }: { hasInvitations: boolean }) {
+  // Com convite na tela, "Fui convidado" seria repetido.
+  const options = FIRST_ACCESS_OPTIONS.filter((option) => !hasInvitations || option.href !== '/invitations/received');
+
+  return (
+    <section className="flex flex-col gap-3">
+      <h2 className="text-[17px] font-bold">{hasInvitations ? 'Ou comece do zero' : 'Como você vai usar o Meu Altar?'}</h2>
+      {options.map((option) => (
+        <Link
+          key={option.href}
+          href={option.href}
+          className="flex items-center justify-between gap-3 rounded-[14px] border border-line bg-white p-4 hover:border-accent/40 hover:bg-line-soft"
+        >
+          <span className="flex flex-col gap-1">
+            <strong className="text-[15px]">{option.title}</strong>
+            <span className="text-[13px] leading-relaxed text-muted">{option.description}</span>
+          </span>
+          <span aria-hidden="true" className="text-xl text-accent">
+            ›
+          </span>
+        </Link>
+      ))}
+    </section>
   );
 }

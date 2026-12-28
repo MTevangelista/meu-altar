@@ -24,3 +24,26 @@ body {
   background: var(--color-background);
   color: var(--color-ink);
 }
+
+@layer base {
+  /* O Tailwind deixa a seta nos botões; aqui a mão indica o que dá para clicar. */
+  button:not(:disabled),
+  select:not(:disabled),
+  summary,
+  input:is([type='radio'], [type='checkbox']):not(:disabled),
+  ::-webkit-calendar-picker-indicator {
+    cursor: pointer;
+  }
+
+  button:disabled {
+    cursor: not-allowed;
+  }
+
+  button,
+  a {
+    transition:
+      background-color 150ms,
+      border-color 150ms,
+      color 150ms;
+  }
+}

@@ -28,42 +28,7 @@ $$;
 create trigger on_auth_user_created after insert on auth.users
   for each row execute function public.create_profile_for_new_user();
 
--- Hook "before user created" do Supabase Auth (RF-04, RF-10): só deixa criar conta quem tem
--- convite pendente para o e-mail. Enquanto não existe Master, libera o cadastro (instalação).
-create or replace function public.before_user_created_hook(event jsonb)
-returns jsonb
-language plpgsql
-security definer
-set search_path = ''
-as $$
-declare
-  v_email text := lower(event -> 'user' ->> 'email');
-begin
-  if not exists (select 1 from public.profile where is_master) then
-    return '{}'::jsonb;
-  end if;
-  if exists (
-    select 1 from public.invitation i
-    where i.email = v_email and i.status = 'PENDING' and i.expires_at > now()
-  ) then
-    return '{}'::jsonb;
-  end if;
-  return jsonb_build_object('error', jsonb_build_object(
-    'http_code', 403,
-    'message', 'Cadastro só por convite. Peça um convite à coordenação da sua pastoral.'
-  ));
-end;
-$$;
-revoke execute on function public.before_user_created_hook(jsonb) from public, anon, authenticated;
-do $$
-begin
-  if exists (select 1 from pg_roles where rolname = 'supabase_auth_admin') then
-    grant execute on function public.before_user_created_hook(jsonb) to supabase_auth_admin;
-  end if;
-end;
-$$;
-
--- Marca a conta Master (RF-10). Rodar uma vez no SQL Editor, depois que o Master criar a conta:
+-- Marca a conta Master, de suporte da plataforma (RF-10). Rodar uma vez no SQL Editor, depois que o Master criar a conta:
 --   select public.set_master('email@exemplo.com');
 create or replace function public.set_master(p_email text)
 returns void
@@ -148,12 +113,13 @@ as $$
       or public.has_membership(p_parish, 'COMMUNITY_LEADER', p_ministry);
 $$;
 
--- Coordenador de qualquer pastoral na paróquia (edita paróquia e comunidades, RF-27).
-create or replace function public.coordinates_parish(p_parish uuid)
+-- Admin ou coordenador de qualquer pastoral: edita paróquia e comunidades (RF-27).
+create or replace function public.manages_parish(p_parish uuid)
 returns boolean
 language sql stable security definer set search_path = ''
 as $$
-  select public.has_membership(p_parish, 'COORDINATOR');
+  select public.has_membership(p_parish, 'PARISH_ADMIN')
+      or public.has_membership(p_parish, 'COORDINATOR');
 $$;
 
 -- Pode cadastrar missas na comunidade (RF-31, RF-70, RF-72): Admin, qualquer coordenador
@@ -166,8 +132,7 @@ as $$
     select 1 from public.community c
     where c.id = p_community
       and (
-        public.has_membership(c.parish_id, 'PARISH_ADMIN')
-        or public.has_membership(c.parish_id, 'COORDINATOR')
+        public.manages_parish(c.parish_id)
         or public.has_membership(c.parish_id, 'COMMUNITY_LEADER', null, c.id)
       )
   );
@@ -290,13 +255,10 @@ $$;
 -- ---------------------------------------------------------------------------
 
 alter table public.profile enable row level security;
-alter table public.diocese enable row level security;
 alter table public.parish enable row level security;
 alter table public.community enable row level security;
 alter table public.membership enable row level security;
 alter table public.invitation enable row level security;
-alter table public.join_request enable row level security;
-alter table public.new_parish_request enable row level security;
 alter table public.skill enable row level security;
 alter table public.altar_server enable row level security;
 alter table public.guardian enable row level security;
@@ -315,8 +277,42 @@ alter table public.community_month_roster enable row level security;
 alter table public.parish_month_roster enable row level security;
 alter table public.audit_log enable row level security;
 
--- Visitantes sem login não acessam nada.
-revoke all on all tables in schema public from anon;
+-- Permissões de tabela. Projetos novos do Supabase não liberam mais as tabelas para a API sozinhos
+-- (https://github.com/orgs/supabase/discussions/45329), então cada uma precisa do próprio GRANT. Partimos do zero
+-- para valer o mesmo em qualquer projeto: visitantes sem login não acessam nada, e quem tem conta recebe só as
+-- operações que têm política abaixo; as linhas que cada um alcança são decididas pelas políticas.
+-- Tabela nova: criar o GRANT junto com as políticas (tests/db/access.test.mjs confere).
+revoke all on all tables in schema public from anon, authenticated;
+grant select on
+  public.membership, public.invitation, public.parish_month_roster, public.audit_log
+to authenticated;
+grant select, update on
+  public.parish
+to authenticated;
+grant select, insert on
+  public.swap_request
+to authenticated;
+grant select, insert, update on
+  public.community, public.skill, public.altar_server, public.mass_recurrence, public.mass,
+  public.roster, public.attendance, public.community_month_roster
+to authenticated;
+grant select, insert, delete on
+  public.altar_server_community, public.availability, public.altar_server_skill,
+  public.mass_excused_community, public.roster_entry_skill
+to authenticated;
+grant select, insert, update, delete on
+  public.guardian, public.roster_entry
+to authenticated;
+
+-- Funções que as políticas, a view e os gatilhos executam com a permissão de quem está logado.
+grant execute on function
+  public.current_user_is_master(), public.is_parish_member(uuid), public.shares_parish_with(uuid),
+  public.is_self_or_guardian(uuid), public.is_altar_server_team(uuid),
+  public.is_ministry_team(uuid, public.ministry), public.manages_ministry(uuid, public.ministry),
+  public.manages_community(uuid, public.ministry), public.manages_parish(uuid),
+  public.manages_masses(uuid), public.manages_altar_server(uuid), public.can_view_roster(uuid),
+  public.can_edit_roster(uuid), public.normalize_name(text), public.month_of(timestamptz)
+to authenticated;
 
 -- profile ----------------------------------------------------------------------
 create policy profile_select on public.profile for select to authenticated
@@ -324,34 +320,27 @@ create policy profile_select on public.profile for select to authenticated
 -- Cada um edita só os próprios dados básicos; "is_master" e "active" ficam fora do alcance.
 create policy profile_update on public.profile for update to authenticated
   using (id = (select auth.uid())) with check (id = (select auth.uid()));
-revoke insert, update, delete on public.profile from authenticated;
+grant select on public.profile to authenticated;
 grant update (name, phone, birth_date) on public.profile to authenticated;
 
--- diocese ----------------------------------------------------------------------
-create policy diocese_select on public.diocese for select to authenticated using (true);
--- Diocese digitada à mão entra pendente de revisão (RF-43).
-create policy diocese_insert on public.diocese for insert to authenticated
-  with check (not reviewed and created_by = (select auth.uid()));
-create policy diocese_update on public.diocese for update to authenticated
-  using (public.current_user_is_master()) with check (public.current_user_is_master());
-
 -- parish -----------------------------------------------------------------------
--- Qualquer usuário logado busca paróquia pelo código (RF-46). O cadastro é por RPC.
-create policy parish_select on public.parish for select to authenticated using (true);
+-- Só quem faz parte vê a paróquia (RF-46). O cadastro é por RPC.
+create policy parish_select on public.parish for select to authenticated
+  using (public.current_user_is_master() or public.is_parish_member(id));
 create policy parish_update on public.parish for update to authenticated
-  using (public.current_user_is_master() or public.coordinates_parish(id))
-  with check (public.current_user_is_master() or public.coordinates_parish(id));
+  using (public.current_user_is_master() or public.manages_parish(id))
+  with check (public.current_user_is_master() or public.manages_parish(id));
 
 -- community --------------------------------------------------------------------
 create policy community_select on public.community for select to authenticated
   using (public.current_user_is_master() or public.is_parish_member(parish_id));
 create policy community_insert on public.community for insert to authenticated
-  with check (not is_main_church and (public.current_user_is_master() or public.coordinates_parish(parish_id)));
+  with check (not is_main_church and (public.current_user_is_master() or public.manages_parish(parish_id)));
 create policy community_update on public.community for update to authenticated
-  using (public.current_user_is_master() or public.coordinates_parish(parish_id))
-  with check (public.current_user_is_master() or public.coordinates_parish(parish_id));
+  using (public.current_user_is_master() or public.manages_parish(parish_id))
+  with check (public.current_user_is_master() or public.manages_parish(parish_id));
 
--- membership (escrita só por RPC: aceitar convite, aprovar pedido, sair) ---------
+-- membership (escrita só por RPC: criar paróquia, aceitar convite, sair) ----------
 create policy membership_select on public.membership for select to authenticated
   using (user_id = (select auth.uid()) or public.current_user_is_master() or public.is_parish_member(parish_id));
 
@@ -360,31 +349,19 @@ create policy invitation_select on public.invitation for select to authenticated
   using (
     invited_by = (select auth.uid())
     or public.current_user_is_master()
-    or (parish_id is not null and public.coordinates_parish(parish_id))
+    or public.manages_parish(parish_id)
     or (community_id is not null and ministry is not null and public.manages_community(community_id, ministry))
   );
-
--- join_request -----------------------------------------------------------------
-create policy join_request_select on public.join_request for select to authenticated
-  using (user_id = (select auth.uid()) or public.current_user_is_master() or public.coordinates_parish(parish_id));
-create policy join_request_insert on public.join_request for insert to authenticated
-  with check (user_id = (select auth.uid()) and status = 'PENDING' and decided_by is null);
-
--- new_parish_request -------------------------------------------------------------
-create policy new_parish_request_select on public.new_parish_request for select to authenticated
-  using (user_id = (select auth.uid()) or public.current_user_is_master());
-create policy new_parish_request_insert on public.new_parish_request for insert to authenticated
-  with check (user_id = (select auth.uid()) and status = 'PENDING' and decided_by is null and parish_id is null);
 
 -- skill --------------------------------------------------------------------------
 create policy skill_select on public.skill for select to authenticated
   using (parish_id is null or public.current_user_is_master() or public.is_parish_member(parish_id));
--- Extras da paróquia (RF-64): coordenador da pastoral.
+-- Extras da paróquia (RF-64): Admin ou coordenador da pastoral.
 create policy skill_insert on public.skill for insert to authenticated
-  with check (parish_id is not null and public.has_membership(parish_id, 'COORDINATOR', ministry));
+  with check (parish_id is not null and public.manages_ministry(parish_id, ministry));
 create policy skill_update on public.skill for update to authenticated
-  using (parish_id is not null and public.has_membership(parish_id, 'COORDINATOR', ministry))
-  with check (parish_id is not null and public.has_membership(parish_id, 'COORDINATOR', ministry));
+  using (parish_id is not null and public.manages_ministry(parish_id, ministry))
+  with check (parish_id is not null and public.manages_ministry(parish_id, ministry));
 
 -- altar_server -------------------------------------------------------------------
 -- Dados completos (nascimento, telefone) só para a equipe e para quem cuida do servidor.
@@ -610,4 +587,4 @@ create policy parish_month_roster_select on public.parish_month_roster for selec
 
 -- audit_log ----------------------------------------------------------------------------
 create policy audit_log_select on public.audit_log for select to authenticated
-  using (public.current_user_is_master() or (parish_id is not null and public.coordinates_parish(parish_id)));
+  using (public.current_user_is_master() or (parish_id is not null and public.manages_parish(parish_id)));

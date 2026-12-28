@@ -11,7 +11,7 @@ export default function LoginPage() {
         <span className="text-xs font-bold uppercase tracking-[0.08em] text-accent">Meu Altar</span>
         <h1 className="text-2xl font-bold">Entrar</h1>
         <p className="text-sm leading-relaxed text-muted">
-          Escalas dos servidores do altar da sua paróquia. O cadastro é feito pelo convite que chega no seu e-mail.
+          Escalas dos servidores do altar da sua paróquia.
         </p>
       </header>
       <Suspense>

@@ -94,31 +94,6 @@ describe('sign-up and Master', () => {
     assert.deepEqual(profile, { name: 'Ana Souza', email: 'ana@exemplo.com', is_master: false });
   });
 
-  test('hook rejects sign-up without invitation once a Master exists', async () => {
-    const result = await scalar(`select public.before_user_created_hook('{"user":{"email":"novo@exemplo.com"}}')`);
-    assert.equal(result.error.http_code, 403);
-  });
-
-  test('hook accepts sign-up with a valid pending invitation', async () => {
-    await db.query(
-      `insert into public.invitation (email, role, ministry, parish_id, community_id, invited_by, token_hash)
-       values ('convidado@exemplo.com', 'ALTAR_SERVER', 'ALTAR_SERVERS', $1, $2, $3, 'hash-1')`,
-      [ids.parish, ids.sjo, users.paulo],
-    );
-    const result = await scalar(`select public.before_user_created_hook('{"user":{"email":"Convidado@Exemplo.com"}}')`);
-    assert.deepEqual(result, {});
-  });
-
-  test('hook rejects an expired invitation', async () => {
-    await db.query(
-      `insert into public.invitation (email, role, ministry, parish_id, community_id, invited_by, token_hash, expires_at)
-       values ('atrasado@exemplo.com', 'ALTAR_SERVER', 'ALTAR_SERVERS', $1, $2, $3, 'hash-2', now() - interval '1 day')`,
-      [ids.parish, ids.sjo, users.paulo],
-    );
-    const result = await scalar(`select public.before_user_created_hook('{"user":{"email":"atrasado@exemplo.com"}}')`);
-    assert.equal(result.error.http_code, 403);
-  });
-
   test('a regular user cannot become Master', async () => {
     await assert.rejects(
       asUser(db, users.outsider, () => db.query(`update public.profile set is_master = true where id = $1`, [users.outsider])),
@@ -141,19 +116,13 @@ describe('sign-up and Master', () => {
 });
 
 describe('parish', () => {
-  test('code is generated as PAR-XXXXXX and cannot change', async () => {
-    const code = await scalar(`select code from public.parish where id = $1`, [ids.parish]);
-    assert.match(code, /^PAR-[2-9A-HJKMNP-Z]{6}$/);
-    await assert.rejects(
-      db.query(`update public.parish set code = 'PAR-AAAAAA' where id = $1`, [ids.parish]),
-      /não pode ser alterado/,
-    );
-  });
-
-  test('any signed-in user finds the parish by code; anonymous visitors cannot', async () => {
-    const code = await scalar(`select code from public.parish where id = $1`, [ids.parish]);
-    const found = await asUser(db, users.outsider, () => rows(`select name from public.parish where code = $1`, [code]));
-    assert.equal(found.length, 1);
+  test('a parish is visible only to its members and the Master', async () => {
+    const visibleTo = async (user) =>
+      (await asUser(db, user, () => rows(`select id from public.parish where id = $1`, [ids.parish]))).length;
+    assert.equal(await visibleTo(users.outsider), 0);
+    for (const member of [users.ana, users.paulo, users.priest, users.maria, users.davi, users.master]) {
+      assert.equal(await visibleTo(member), 1);
+    }
     await db.exec(`set role anon`);
     await assert.rejects(db.query(`select * from public.parish`), /permission denied/);
     await db.exec(`reset role`);
@@ -166,7 +135,7 @@ describe('parish', () => {
     );
   });
 
-  test('community leader cannot edit the parish; coordinator can', async () => {
+  test('community leader cannot edit the parish; coordinator and admin can', async () => {
     const asLeader = await asUser(db, users.paulo, () =>
       db.query(`update public.parish set neighborhood = 'Centro' where id = $1`, [ids.parish]),
     );
@@ -175,6 +144,10 @@ describe('parish', () => {
       db.query(`update public.parish set neighborhood = 'Centro' where id = $1`, [ids.parish]),
     );
     assert.equal(asCoordinator.affectedRows, 1);
+    const asAdmin = await asUser(db, users.priest, () =>
+      db.query(`update public.parish set neighborhood = 'Centro' where id = $1`, [ids.parish]),
+    );
+    assert.equal(asAdmin.affectedRows, 1);
   });
 });
 
@@ -304,5 +277,44 @@ describe('rosters', () => {
       db.query(`insert into public.roster_entry (roster_id, altar_server_id) values ($1, $2)`, [ids.mainChurchRoster, ids.lucas]),
       /roster_entry_altar_server_idx/,
     );
+  });
+});
+
+// Projetos novos do Supabase não liberam tabelas e funções para a API sozinhos: sem GRANT, tudo dá "permission denied".
+describe('API privileges', () => {
+  test('signed-in users have exactly the table operations that have a policy', async () => {
+    const mismatches = await rows(`
+      select c.relname, op.name
+      from pg_class c
+      cross join (values ('SELECT'), ('INSERT'), ('UPDATE'), ('DELETE'), ('TRUNCATE')) as op(name)
+      where c.relnamespace = 'public'::regnamespace and c.relkind = 'r'
+        and exists (
+          select 1 from pg_policies p
+          where p.schemaname = 'public' and p.tablename = c.relname and p.cmd in (op.name, 'ALL')
+        ) is distinct from (
+          has_table_privilege('authenticated', c.oid, op.name)
+          or (op.name = 'UPDATE' and has_any_column_privilege('authenticated', c.oid, 'UPDATE'))
+        )`);
+    assert.deepEqual(mismatches, []);
+  });
+
+  test('visitors have no access to tables or views', async () => {
+    const exposed = await rows(`
+      select relname from pg_class
+      where relnamespace = 'public'::regnamespace and relkind in ('r', 'v')
+        and has_table_privilege('anon', oid, 'SELECT, INSERT, UPDATE, DELETE')`);
+    assert.deepEqual(exposed, []);
+  });
+
+  test('signed-in users can execute every function used by policies and views', async () => {
+    const missing = await rows(`
+      select p.proname from pg_proc p
+      where p.pronamespace = 'public'::regnamespace
+        and not has_function_privilege('authenticated', p.oid, 'EXECUTE')
+        and (
+          exists (select 1 from pg_policies where concat(qual, with_check) ~ ('\\m' || p.proname || '\\('))
+          or exists (select 1 from pg_views where schemaname = 'public' and definition ~ ('\\m' || p.proname || '\\('))
+        )`);
+    assert.deepEqual(missing, []);
   });
 });

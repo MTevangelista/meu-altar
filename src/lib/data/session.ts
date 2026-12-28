@@ -8,8 +8,8 @@ export type Membership = {
   role: MembershipRole;
   ministry: Ministry | null;
   is_lead: boolean;
-  parish: { id: string; name: string; code: string };
-  community: { name: string; abbreviation: string } | null;
+  parish: { id: string; name: string };
+  community: { id: string; name: string; abbreviation: string } | null;
 };
 
 export type AccountAltarServer = {
@@ -44,7 +44,7 @@ export async function getSession(): Promise<Session> {
     supabase.from('profile').select('name, email, is_master').eq('id', userId).single(),
     supabase
       .from('membership')
-      .select('id, role, ministry, is_lead, parish:parish_id (id, name, code), community:community_id (name, abbreviation)')
+      .select('id, role, ministry, is_lead, parish:parish_id (id, name), community:community_id (id, name, abbreviation)')
       .eq('user_id', userId)
       .eq('status', 'ACTIVE'),
     supabase.from('altar_server').select('id, display_name, ministry').eq('user_id', userId).eq('active', true),

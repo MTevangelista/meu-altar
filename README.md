@@ -25,18 +25,20 @@ Aplicação web mobile-first para gerenciar os Servidores do Altar (Coroinhas e 
 2. Crie um projeto no [Supabase](https://supabase.com) (plano gratuito) e aplique as migrations:
 
    ```bash
+   npx supabase login
    npx supabase link --project-ref <ref-do-projeto>
-   npx supabase db push
+   npx supabase db push --remote
    ```
 
 3. No painel do Supabase:
-   - **Authentication → Hooks → Before User Created**: escolha a função `public.before_user_created_hook`. Ela só deixa criar conta quem tem convite (enquanto não existe Master, o cadastro fica livre para a instalação).
    - **Authentication → Sign In / Providers → Google**: ative e cole o Client ID e o Secret do Google Cloud.
-   - **Authentication → URL Configuration**: em *Site URL* coloque o endereço do site e, em *Redirect URLs*, `http://localhost:3000/auth/callback` e `https://<seu-dominio>/auth/callback`.
+   - **Authentication → URL Configuration**: em *Site URL* coloque o endereço do site e, em *Redirect URLs*, `http://localhost:3000/auth/callback**` e `https://<seu-dominio>/auth/callback**` (o `**` aceita o `?next=` que leva a pessoa de volta ao convite).
+   - **Authentication → Sign In / Providers → Email**: deixe *Confirm email* ligado. **É obrigatório:** o cadastro é aberto e quem entra vê os convites enviados para o seu e-mail; sem a confirmação, qualquer pessoa poderia usar o e-mail de outra e aceitar o convite dela.
+   - **E-mail de confirmação personalizado:** o Supabase só deixa editar o texto em projetos gratuitos novos com um servidor de e-mail próprio. Configure em **Authentication → Emails → SMTP Settings** e depois, em **Templates → Confirm signup**, use o assunto "Confirme o seu e-mail no Meu Altar" e cole `supabase/templates/confirmation.html`. O servidor próprio também tira o limite de 2 e-mails por hora do serviço padrão.
 
-4. Copie `.env.example` para `.env.local` e preencha com a URL e a chave publicável do projeto.
+4. Copie `.env.example` para `.env.local` e preencha com a URL e a chave publicável do projeto. Para os convites saírem por e-mail, crie uma conta no [Resend](https://resend.com) (plano gratuito), verifique o domínio do remetente e preencha `RESEND_API_KEY` e `EMAIL_FROM`. Sem isso, a tela de convites mostra o link para copiar e mandar pelo WhatsApp.
 
-5. Crie a conta Master: cadastre-se uma vez no site (ou em *Authentication → Users → Add user*) e rode no SQL Editor:
+5. (Opcional) Crie a conta Master, de suporte da plataforma: cadastre-se no site e rode no SQL Editor:
 
    ```sql
    select public.set_master('seu-email@exemplo.com');
@@ -48,10 +50,26 @@ Aplicação web mobile-first para gerenciar os Servidores do Altar (Coroinhas e 
    npm run dev
    ```
 
+## Contas e paróquias
+
+- **Criar conta** (`/sign-up`): aberto a qualquer pessoa, com e-mail e senha ou Google. Na primeira entrada ela escolhe **Criar minha paróquia** ou **Fui convidado**.
+- **Criar paróquia** (`/parishes/new`): nome, estado e cidade (lista do IBGE), a Matriz e as outras comunidades com sigla; bairro, diocese e forania são opcionais. Quem cria vira **Admin de Paróquia** na hora, sem aprovação, e pode também coordenar uma pastoral. Nomes podem se repetir: cada paróquia é uma organização separada, e uma não vê os dados da outra.
+- **Página da paróquia** (`/parishes/<id>`): dados, comunidades (adicionar, editar, desativar; a Matriz não sai), equipe (convidar, remover) e pastorais sem coordenação. Qualquer um pode sair. O último Admin precisa convidar outro antes, a não ser que seja a última pessoa: aí a paróquia é apagada, depois de um aviso.
+- **Suporte** (`/master`): o Master vê a lista de paróquias e, se pedirem ajuda, convida um Admin ou corrige os dados. Não aprova nada e não vê os cadastros dos servidores.
+- As regras ficam nas RPCs de `supabase/migrations/*_parishes.sql`.
+
+## Convites e cadastro de servidores
+
+- **Convites** (`/invitations`): o Admin convida para qualquer papel e pastoral, inclusive outros Admins; a coordenação convida coordenadores, lideranças e servidores da pastoral; a liderança convida servidores da sua comunidade. O convite vale 7 dias, é de uso único e só funciona com o e-mail convidado. Reenviar gera um link novo e invalida o anterior.
+- **Link do convite** (`/invite/<token>`): a pessoa cria a conta ou entra, confirma os dados e ganha o vínculo. Quem se cadastrou sem abrir o link encontra o convite no início e em **Fui convidado** (`/invitations/received`).
+- **Cadastro do servidor** (`/invite/<token>/altar-server`): em 3 passos, o responsável (ou o próprio servidor, se for maior de idade) informa os dados, o nome na escala (conferido enquanto digita), onde e quando pode servir e, para menores, a autorização do responsável.
+- **Servidores** (`/altar-servers`): a equipe vê os cadastros, com os novos na lista "Aguardando habilidades".
+- As regras ficam nas RPCs de `supabase/migrations/*_invitations.sql`; o banco guarda só o hash do token.
+
 ## Testes e verificações
 
 ```bash
-npm run db:test     # aplica as migrations num Postgres em memória (PGlite) e testa as regras de acesso
+npm run db:test     # aplica as migrations num Postgres em memória (PGlite) e testa regras de acesso, convites e cadastro
 npm run typecheck   # TypeScript
 npm run lint        # ESLint
 npm run build       # build de produção
